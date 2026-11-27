@@ -2,11 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 describe('Autenticacao pelo backend', () => {
   let service: AuthService;
   let http: HttpTestingController;
-  const base = 'http://localhost:8080/api/users';
+  const base = `${environment.apiUrl}/users`;
   const user = { id: 1, login: 'aluno@example.com', name: 'Aluno' };
 
   beforeEach(() => {

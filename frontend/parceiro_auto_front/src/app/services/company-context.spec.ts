@@ -1,4 +1,5 @@
 ﻿import { Type } from '@angular/core';
+import { environment } from '../../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -16,7 +17,7 @@ import { CompanyService } from '../pages/companies/company.service';
 import { CompanyRequest } from '../pages/companies/company.model';
 import { Layout } from '../components/layout/layout';
 
-const api = 'http://localhost:8080/api';
+const api = environment.apiUrl;
 const account = (companyId: number) => ({ id: companyId * 10, companyId, bankName: 'Banco', branch: '1234', accountNumber: '12345', accountType: 'CHECKING' as const, defaultAccount: true, balance: 0 });
 const category = (companyId: number) => ({ id: companyId * 100, companyId, name: 'Vendas', type: 'ENTRADA', active: true });
 const transaction = (companyId: number) => ({ id: 7, companyId, bankAccountId: companyId * 10, transactionCategoryId: companyId * 100, type: 'ENTRADA', description: 'Servico', value: 150, date: '2026-10-21', method: 'PIX', recurrenceFrequency: 'MONTHLY', recurrenceEndDate: null });

@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse } from '../../models/api-response.model';
 import { RecurringTransaction, RecurrenceRuleRequest } from './transaction.model';
+import { environment } from '../../../environments/environment';
 
 // Centraliza as chamadas das regras de recorrencia.
 @Injectable({ providedIn: 'root' })
 export class RecurrenceRuleService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/recurrence-rules';
+  private readonly apiUrl = `${environment.apiUrl}/recurrence-rules`;
 
   listNextRecurringByCompany(companyId: number, limit = 3): Observable<RecurringTransaction[]> {
     return this.http.get<ApiResponse<RecurringTransaction[]>>(`${this.apiUrl}/company/${companyId}/next?limit=${limit}`).pipe(

@@ -3,13 +3,15 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, map, tap } from 'rxjs';
 import { ApiResponse } from '../../models/api-response.model';
 import {Company, CompanyLookup, CompanyRequest} from './company.model';
+import { environment } from '../../../environments/environment';
+
 
 @Injectable({ providedIn: 'root' })
 export class CompanyService {
   private http = inject(HttpClient);
   private changes = new Subject<void>();
   readonly companiesChanged = this.changes.asObservable();
-  private readonly apiUrl = 'http://localhost:8080/api/companies';
+  private readonly apiUrl = `${environment.apiUrl}/companies`;
 
   list(): Observable<Company[]> {
     return this.http.get<ApiResponse<Company[]>>(this.apiUrl).pipe(

@@ -2,6 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { sessionInterceptor } from './session.interceptor';
+import { environment } from '../../environments/environment';
 
 describe('Cookie de sessao', () => {
   it('envia credenciais apenas para a API do projeto', () => {
@@ -10,8 +11,8 @@ describe('Cookie de sessao', () => {
     ] });
     const client = TestBed.inject(HttpClient);
     const http = TestBed.inject(HttpTestingController);
-    client.get('http://localhost:8080/api/companies').subscribe();
-    const internal = http.expectOne('http://localhost:8080/api/companies');
+    client.get(`${environment.apiUrl}/companies`).subscribe();
+    const internal = http.expectOne(`${environment.apiUrl}/companies`);
     expect(internal.request.withCredentials).toBe(true);
     internal.flush([]);
     client.get('https://example.com/data').subscribe();
