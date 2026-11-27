@@ -34,6 +34,14 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         }));
       }
 
+      if (isApi && error.status === 0 && !isLoginOrRegister) {
+        import('sweetalert2').then(({ default: Swal }) => Swal.fire({
+          icon: 'error',
+          title: 'Servidor fora do ar',
+          text: 'Não foi possível conectar ao servidor. Tente novamente em instantes.',
+        }));
+      }
+
       return throwError(() => error);
     }),
   );

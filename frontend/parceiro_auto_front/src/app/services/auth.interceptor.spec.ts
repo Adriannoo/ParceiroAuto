@@ -70,4 +70,20 @@ describe('Interceptor JWT', () => {
     expect(localStorage.getItem(TOKEN_KEY)).toBe('abc');
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('status 0 avisa servidor fora do ar e mantem o token', async () => {
+    localStorage.setItem(TOKEN_KEY, 'abc');
+    client.get(`${api}/companies`).subscribe({ error: () => undefined });
+    http.expectOne(`${api}/companies`).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    await vi.waitFor(() => expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: 'Servidor fora do ar' })));
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('abc');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('status 0 no login nao abre aviso (o banner do login ja mostra)', async () => {
+    client.post(`${api}/users/login`, {}).subscribe({ error: () => undefined });
+    http.expectOne(`${api}/users/login`).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(Swal.fire).not.toHaveBeenCalled();
+  });
 });

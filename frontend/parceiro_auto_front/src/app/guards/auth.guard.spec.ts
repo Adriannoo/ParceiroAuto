@@ -46,4 +46,12 @@ describe('authGuard', () => {
     expect(router.serializeUrl(await result as UrlTree)).toBe('/login?motivo=expirada');
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
+
+  it('servidor fora do ar no F5 nao apaga o token nem diz sessao expirada', async () => {
+    localStorage.setItem(TOKEN_KEY, 'token-falso');
+    const result = runGuard();
+    http.expectOne(me).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    expect(router.serializeUrl(await result as UrlTree)).toBe('/login');
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('token-falso');
+  });
 });

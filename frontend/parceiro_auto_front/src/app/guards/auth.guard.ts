@@ -9,8 +9,10 @@ export const authGuard: CanActivateFn = () => {
   const hadToken = auth.isLoggedIn();
 
   return auth.checkSession().pipe(
-    map(ok => ok
-      ? true
-      : router.createUrlTree(['/login'], hadToken ? { queryParams: { motivo: 'expirada' } } : {})),
+    map(ok => {
+      if (ok) return true;
+      const expired = hadToken && !auth.isLoggedIn();   // tinha token e ele foi apagado = expirou
+      return router.createUrlTree(['/login'], expired ? { queryParams: { motivo: 'expirada' } } : {});
+    }),
   );
 };

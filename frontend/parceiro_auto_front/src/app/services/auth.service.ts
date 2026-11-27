@@ -76,7 +76,10 @@ export class AuthService {
     return this.http.get<ApiResponse<User>>(this.apiUrl + '/me').pipe(
       tap(response => this.user.set(response.dados)),
       map(() => true),
-      catchError(() => { this.clearSession(); return of(false); }),
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 401) this.clearSession();   // só token inválido desloga
+        return of(false);
+      }),
     );
   }
 
