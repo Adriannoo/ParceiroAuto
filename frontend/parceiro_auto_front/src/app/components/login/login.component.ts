@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
@@ -18,6 +18,12 @@ export class LoginComponent {
   password = signal('');
   loading = signal(false);
   error = signal<string | null>(null);
+
+  constructor() {
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('motivo') === 'expirada') {
+      this.error.set('Sessão expirada, entre novamente');
+    }
+  }
 
   login(): void {
     this.error.set(null);
