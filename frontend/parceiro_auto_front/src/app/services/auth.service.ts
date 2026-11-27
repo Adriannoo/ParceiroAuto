@@ -1,9 +1,30 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
-import { User, UserRegistration } from '../models/user.model';
+import { AuthResponse, User, UserRegistration } from '../models/user.model';
 import { ApiResponse } from '../models/api-response.model';
 import { environment } from '../../environments/environment';
+
+const TOKEN_KEY = 'parceiro-auto:token';
+
+/** Único lugar que conhece o formato da resposta de login/cadastro.
+ *  Se o colega mudar o JSON do back, só muda aqui. */
+function readAuthResponse(response: ApiResponse<AuthResponse>): AuthResponse {
+  const token = response?.dados?.token;
+  const user = response?.dados?.user;
+  if (!token || !user) {
+    throw new Error('Resposta de login inválida: token não recebido.');
+  }
+  return { token, user };
+}
+
+/** Converte um erro HTTP numa mensagem para mostrar na tela. */
+export function apiErrorMessage(error: HttpErrorResponse): string {
+  if (error.status === 0) return 'Servidor fora do ar. Tente novamente em instantes.';
+  const validation = error.status === 400 && error.error?.dados;
+  if (validation) return Object.values(validation).join(' ');
+  return error.error?.mensagem || 'Não foi possível acessar o servidor. Tente novamente.';
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -25,30 +46,48 @@ export class AuthService {
   }
 
   private authenticate(path: string, body: object): Observable<User> {
-    return this.http.post<ApiResponse<User>>(this.apiUrl + path, body, { withCredentials: true }).pipe(
-      map(response => response.dados),
-      tap(user => this.user.set(user)),
-      catchError((error: HttpErrorResponse) => {
-        this.user.set(null);
-        const validation = error.status === 400 && error.error?.dados;
-        const message = validation ? Object.values(validation).join(' ') : error.error?.mensagem;
-        return throwError(() => new Error(message || 'Nao foi possivel acessar o servidor. Tente novamente.'));
+    return this.http.post<ApiResponse<AuthResponse>>(this.apiUrl + path, body).pipe(
+      map(readAuthResponse),
+      tap(({ token, user }) => {
+        localStorage.setItem(TOKEN_KEY, token);
+        this.user.set(user);
+      }),
+      map(({ user }) => user),
+      catchError(error => {
+        this.clearSession();
+        const message = error instanceof HttpErrorResponse ? apiErrorMessage(error) : error.message;
+        return throwError(() => new Error(message));
       }),
     );
   }
 
+  getToken(): string | null {
+    return localStorage.getItem(TOKEN_KEY);
+  }
+
+  isLoggedIn(): boolean {
+    return this.getToken() !== null;
+  }
+
+  /** Usado pelo guard: sem token = false; com token e sem usuário em memória (F5) busca /me. */
   checkSession(): Observable<boolean> {
-    return this.http.get<ApiResponse<User>>(this.apiUrl + '/me', { withCredentials: true }).pipe(
+    if (!this.isLoggedIn()) return of(false);
+    if (this.user()) return of(true);
+    return this.http.get<ApiResponse<User>>(this.apiUrl + '/me').pipe(
       tap(response => this.user.set(response.dados)),
       map(() => true),
-      catchError(() => { this.user.set(null); return of(false); }),
+      catchError(() => { this.clearSession(); return of(false); }),
     );
   }
 
-  logout(): Observable<void> {
-    return this.http.post<void>(this.apiUrl + '/logout', {}, { withCredentials: true }).pipe(
-      tap(() => this.user.set(null)),
-    );
+  /** Logout só no front: o JWT não tem sessão no servidor pra encerrar. */
+  logout(): void {
+    this.clearSession();
+  }
+
+  clearSession(): void {
+    localStorage.removeItem(TOKEN_KEY);
+    this.user.set(null);
   }
 
   getCurrentUser(): User | null { return this.user(); }

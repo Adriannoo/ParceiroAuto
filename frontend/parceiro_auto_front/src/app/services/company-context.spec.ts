@@ -281,7 +281,6 @@ describe('Contexto operacional e contratos frontend-backend', () => {
     expect(context.currentCompanyId()).toBe(2);
     expect(fixture.componentInstance.companies()[0].id).toBe(2);
     fixture.componentInstance.logout();
-    http.expectOne(api + "/users/logout").flush(null);
     expect(context.currentCompanyId()).toBeNull();
   });
 
