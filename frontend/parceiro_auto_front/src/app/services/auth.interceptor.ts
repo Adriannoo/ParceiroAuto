@@ -27,7 +27,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       if (isApi && error.status === 403) {
-        import('sweetalert2').then(({ default: Swal }) => Swal.fire({
+        void import('sweetalert2').then(({ default: Swal }) => Swal.fire({
           icon: 'warning',
           title: 'Sem permissão',
           text: error.error?.mensagem || 'Você não tem permissão para acessar este recurso.',
@@ -35,7 +35,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       if (isApi && error.status === 0 && !isLoginOrRegister) {
-        import('sweetalert2').then(({ default: Swal }) => Swal.fire({
+        void import('sweetalert2').then(({ default: Swal }) => Swal.fire({
           icon: 'error',
           title: 'Servidor fora do ar',
           text: 'Não foi possível conectar ao servidor. Tente novamente em instantes.',

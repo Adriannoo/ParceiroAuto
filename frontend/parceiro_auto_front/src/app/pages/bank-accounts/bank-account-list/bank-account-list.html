@@ -15,14 +15,17 @@
 }
 
 <div class="filters">
+  <label for="bank-account-search" class="visually-hidden">Buscar contas bancárias</label>
   <input
+    id="bank-account-search"
     type="search"
     class="form-control search"
     placeholder="Buscar por banco, agência ou conta"
     [ngModel]="searchTerm()"
     (ngModelChange)="searchTerm.set($event)"/>
 
-  <select class="form-select filter-select" [ngModel]="accountType()" (ngModelChange)="accountType.set($event)">
+  <label for="bank-account-type-filter" class="visually-hidden">Filtrar por tipo de conta</label>
+  <select id="bank-account-type-filter" class="form-select filter-select" [ngModel]="accountType()" (ngModelChange)="accountType.set($event)">
     <option value="all">Todos os tipos</option>
     @for (type of accountTypes; track type.value) {
       <option [value]="type.value">{{ type.label }}</option>
