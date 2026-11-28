@@ -8,6 +8,7 @@ import { RecurrenceRuleService } from '../transactions/recurrence-rule.service';
 import { TransactionCategoryService } from '../transactions/transaction-category.service';
 import { RecurringTransaction, Transaction, TransactionCategory } from '../transactions/transaction.model';
 import { CurrentCompanyService } from '../../services/current-company.service';
+import { sumMoney } from '../../shared/money';
 
 interface MonthlyBar {
   label: string;
@@ -98,10 +99,10 @@ export class Dashboard implements OnInit {
 
   monthlyIncome = computed(() => this.sumByType(this.monthlyTransactions(), 'ENTRADA'));
   monthlyExpenses = computed(() => this.sumByType(this.monthlyTransactions(), 'SAIDA'));
-  monthlyResult = computed(() => this.monthlyIncome() - this.monthlyExpenses());
+  monthlyResult = computed(() => sumMoney([this.monthlyIncome(), -this.monthlyExpenses()]));
 
   accumulatedBalance = computed(
-    () => this.sumByType(this.transactions(), 'ENTRADA') - this.sumByType(this.transactions(), 'SAIDA'),
+    () => sumMoney([this.sumByType(this.transactions(), 'ENTRADA'), -this.sumByType(this.transactions(), 'SAIDA')]),
   );
 
   averageIncome = computed(() => {
@@ -142,7 +143,7 @@ export class Dashboard implements OnInit {
 
   expensesByCategory = computed<CategorySlice[]>(() => {
     const expenses = this.monthlyTransactions().filter((m) => m.type === 'SAIDA');
-    const total = expenses.reduce((sum, m) => sum + m.value, 0);
+    const total = sumMoney(expenses.map((m) => m.value));
     const counts = new Map<string, number>();
 
     for (const m of expenses) {
@@ -173,7 +174,7 @@ export class Dashboard implements OnInit {
   }
 
   private sumByType(list: Transaction[], type: 'ENTRADA' | 'SAIDA'): number {
-    return list.filter((m) => m.type === type).reduce((sum, m) => sum + m.value, 0);
+    return sumMoney(list.filter((m) => m.type === type).map((m) => m.value));
   }
 
   companyName(id: number): string {

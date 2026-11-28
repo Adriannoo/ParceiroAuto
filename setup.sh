@@ -33,9 +33,9 @@ if [[ ! -f /swapfile ]]; then
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
-echo "==> 2/8 Pacotes"
-apt-get update -y
-apt-get install -y git openjdk-21-jdk-headless postgresql nginx nodejs npm openssl
+echo "==> 2/8 Pacotes (espera ate 5 min se o apt estiver ocupado)"
+apt-get -o DPkg::Lock::Timeout=300 update -y
+apt-get -o DPkg::Lock::Timeout=300 install -y git openjdk-21-jdk-headless postgresql nginx nodejs npm openssl
 systemctl disable --now apache2 2>/dev/null || true
 
 echo "==> 3/8 Banco de dados (usuario e banco, se nao existirem)"
@@ -100,13 +100,24 @@ mkdir -p "$WEB_DIR"
 rm -rf "${WEB_DIR:?}"/*
 cp -r dist/parceiro_auto_front/browser/. "$WEB_DIR/"
 
-echo "==> 8/8 Nginx (Angular + proxy da /api + fallback SPA)"
+echo "==> 8/8 Nginx (Angular + proxy da /api + fallback SPA + limite de login)"
 cat > /etc/nginx/sites-available/parceiroauto <<'EOF'
+# Limita tentativas de login por IP (protege contra forca bruta): 10 por minuto.
+limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+
 server {
     listen 80 default_server;
     server_name _;
     root /var/www/parceiroauto;
     index index.html;
+
+    location = /api/users/login {
+        limit_req zone=login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
 
     location /api/ {
         proxy_pass http://127.0.0.1:8080;

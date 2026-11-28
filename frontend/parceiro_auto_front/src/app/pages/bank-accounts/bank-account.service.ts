@@ -3,11 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse } from '../../models/api-response.model';
 import { BankAccount, BankAccountRequest } from './bank-account.model';
+import { environment } from '../../../environments/environment';
+
 
 @Injectable({ providedIn: 'root' })
 export class BankAccountService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/bank-accounts';
+  private readonly apiUrl = `${environment.apiUrl}/bank-accounts`;
+  
   listByCompany(companyId: number): Observable<BankAccount[]> {
     return this.http.get<ApiResponse<BankAccount[]>>(`${this.apiUrl}/company/${companyId}`).pipe(
       map(response => response.dados)

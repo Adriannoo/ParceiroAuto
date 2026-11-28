@@ -8,12 +8,11 @@ import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CompanyController.class)
+@AutoConfigureMockMvc(addFilters = false) // seguranca coberta em UserAuthenticationTest
 class CompanyControllerTest {
 
     private static final Long USER_ID = 42L;
@@ -48,12 +48,11 @@ class CompanyControllerTest {
     void createsCompanyAndAssociatesItWithAuthenticatedUser() throws Exception {
         // Arrange
         Company company = company();
-        when(companyAccessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(companyAccessService.currentUserId()).thenReturn(USER_ID);
         when(companyService.createCompany(any(CompanyRequestDTO.class), eq(USER_ID))).thenReturn(company);
 
         // Act & Assert
         mvc.perform(post("/api/companies")
-                        .session(session())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCompanyJson()))
                 .andExpect(status().isCreated())
@@ -62,7 +61,7 @@ class CompanyControllerTest {
                 .andExpect(jsonPath("$.dados.cnpj").value("11222333000181"));
 
         verify(companyService).createCompany(argThat(dto -> "11.222.333/0001-81".equals(dto.cnpj())), eq(USER_ID));
-        verify(companyAccessService).currentUserId(any(HttpServletRequest.class));
+        verify(companyAccessService).currentUserId();
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
 
@@ -70,7 +69,6 @@ class CompanyControllerTest {
     void returns400ForInvalidRegistrationWithoutCallingServices() throws Exception {
         // Act & Assert
         mvc.perform(post("/api/companies")
-                        .session(session())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"cnpj\":\"11222333000181\"}"))
                 .andExpect(status().isBadRequest())
@@ -83,19 +81,18 @@ class CompanyControllerTest {
     @Test
     void returns409WhenCompanyCnpjAlreadyExists() throws Exception {
         // Arrange
-        when(companyAccessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(companyAccessService.currentUserId()).thenReturn(USER_ID);
         when(companyService.createCompany(any(CompanyRequestDTO.class), eq(USER_ID)))
                 .thenThrow(new BusinessRuleException("Ja existe uma empresa com esse CNPJ"));
 
         // Act & Assert
         mvc.perform(post("/api/companies")
-                        .session(session())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCompanyJson()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensagem").value("Ja existe uma empresa com esse CNPJ"));
 
-        verify(companyAccessService).currentUserId(any(HttpServletRequest.class));
+        verify(companyAccessService).currentUserId();
         verify(companyService).createCompany(any(CompanyRequestDTO.class), eq(USER_ID));
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -103,17 +100,17 @@ class CompanyControllerTest {
     @Test
     void listsOnlyCompaniesBelongingToAuthenticatedUser() throws Exception {
         // Arrange
-        when(companyAccessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(companyAccessService.currentUserId()).thenReturn(USER_ID);
         when(companyService.findAllByUser(USER_ID)).thenReturn(List.of(company()));
 
         // Act & Assert
-        mvc.perform(get("/api/companies").session(session()))
+        mvc.perform(get("/api/companies"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.length()").value(1))
                 .andExpect(jsonPath("$.dados[0].id").value(COMPANY_ID))
                 .andExpect(jsonPath("$.dados[0].legalName").value("Oficina Exemplo Ltda"));
 
-        verify(companyAccessService).currentUserId(any(HttpServletRequest.class));
+        verify(companyAccessService).currentUserId();
         verify(companyService).findAllByUser(USER_ID);
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -121,16 +118,16 @@ class CompanyControllerTest {
     @Test
     void findsCnpjAmongAuthenticatedUserCompanies() throws Exception {
         // Arrange
-        when(companyAccessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(companyAccessService.currentUserId()).thenReturn(USER_ID);
         when(companyService.findByCnpjAndUser("11222333000181", USER_ID)).thenReturn(company());
 
         // Act & Assert
-        mvc.perform(get("/api/companies").param("cnpj", "11222333000181").session(session()))
+        mvc.perform(get("/api/companies").param("cnpj", "11222333000181"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.id").value(COMPANY_ID))
                 .andExpect(jsonPath("$.dados.cnpj").value("11222333000181"));
 
-        verify(companyAccessService).currentUserId(any(HttpServletRequest.class));
+        verify(companyAccessService).currentUserId();
         verify(companyService).findByCnpjAndUser("11222333000181", USER_ID);
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -138,15 +135,15 @@ class CompanyControllerTest {
     @Test
     void returns404WhenCnpjDoesNotBelongToAuthenticatedUser() throws Exception {
         // Arrange
-        when(companyAccessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(companyAccessService.currentUserId()).thenReturn(USER_ID);
         when(companyService.findByCnpjAndUser("11222333000181", USER_ID)).thenReturn(null);
 
         // Act & Assert
-        mvc.perform(get("/api/companies").param("cnpj", "11222333000181").session(session()))
+        mvc.perform(get("/api/companies").param("cnpj", "11222333000181"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensagem").value("Empresa nao encontrada"));
 
-        verify(companyAccessService).currentUserId(any(HttpServletRequest.class));
+        verify(companyAccessService).currentUserId();
         verify(companyService).findByCnpjAndUser("11222333000181", USER_ID);
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -162,7 +159,7 @@ class CompanyControllerTest {
         when(companyService.lookupByCnpj("11222333000181")).thenReturn(company);
 
         // Act & Assert
-        mvc.perform(get("/api/companies/lookup/{cnpj}", "11222333000181").session(session()))
+        mvc.perform(get("/api/companies/lookup/{cnpj}", "11222333000181"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.cnpj").value("11222333000181"))
                 .andExpect(jsonPath("$.dados.legalName").value("Oficina Exemplo Ltda"));
@@ -175,16 +172,16 @@ class CompanyControllerTest {
     @Test
     void returnsCompanyAfterVerifyingCurrentUserAccess() throws Exception {
         // Arrange
-        when(companyAccessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class)))
+        when(companyAccessService.requireCompany(eq(COMPANY_ID)))
                 .thenReturn(company());
 
         // Act & Assert
-        mvc.perform(get("/api/companies/{id}", COMPANY_ID).session(session()))
+        mvc.perform(get("/api/companies/{id}", COMPANY_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.id").value(COMPANY_ID))
                 .andExpect(jsonPath("$.dados.tradeName").value("Oficina Exemplo"));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
         verifyNoInteractions(companyService);
         verifyNoMoreInteractions(companyAccessService);
     }
@@ -192,15 +189,15 @@ class CompanyControllerTest {
     @Test
     void returns404WhenCurrentUserCannotAccessCompany() throws Exception {
         // Arrange
-        when(companyAccessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class)))
+        when(companyAccessService.requireCompany(eq(COMPANY_ID)))
                 .thenThrow(new ResourceNotFoundException("Empresa nao encontrada"));
 
         // Act & Assert
-        mvc.perform(get("/api/companies/{id}", COMPANY_ID).session(session()))
+        mvc.perform(get("/api/companies/{id}", COMPANY_ID))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensagem").value("Empresa nao encontrada"));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
         verifyNoInteractions(companyService);
         verifyNoMoreInteractions(companyAccessService);
     }
@@ -209,18 +206,17 @@ class CompanyControllerTest {
     void updatesCompanyAfterVerifyingCurrentUserAccess() throws Exception {
         // Arrange
         Company company = company();
-        when(companyAccessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(companyAccessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(companyService.updateCompany(eq(company), any(CompanyRequestDTO.class))).thenReturn(company);
 
         // Act & Assert
         mvc.perform(put("/api/companies/{id}", COMPANY_ID)
-                        .session(session())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCompanyJson()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.id").value(COMPANY_ID));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
         verify(companyService).updateCompany(eq(company), any(CompanyRequestDTO.class));
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -228,24 +224,19 @@ class CompanyControllerTest {
     @Test
     void deletesCompanyOnlyAfterVerifyingCurrentUserAccess() throws Exception {
         // Arrange
-        when(companyAccessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company());
+        when(companyAccessService.requireCompany(eq(COMPANY_ID))).thenReturn(company());
 
         // Act & Assert
-        mvc.perform(delete("/api/companies/{id}", COMPANY_ID).session(session()))
+        mvc.perform(delete("/api/companies/{id}", COMPANY_ID))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string("Empresa deletada com sucesso!"));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
         verify(companyService).deleteCompany(COMPANY_ID);
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
 
-    private static MockHttpSession session() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("userId", USER_ID);
-        return session;
-    }
 
     private static Company company() {
         Company company = new Company();

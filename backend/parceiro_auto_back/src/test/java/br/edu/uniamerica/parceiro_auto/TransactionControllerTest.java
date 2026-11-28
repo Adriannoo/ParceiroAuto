@@ -13,12 +13,11 @@ import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionMethod;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.*;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -33,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // Testa rotas, validacao e acesso sem iniciar banco de dados.
 @WebMvcTest(TransactionController.class)
+@AutoConfigureMockMvc(addFilters = false) // seguranca coberta em UserAuthenticationTest
 class TransactionControllerTest {
 
     private static final Long USER_ID = 42L;
@@ -61,12 +61,12 @@ class TransactionControllerTest {
     void listsOnlyAuthenticatedUserTransactions() throws Exception {
         // Arrange
         List<Transaction> transactions = List.of(transaction());
-        when(accessService.currentUserId(any(HttpServletRequest.class))).thenReturn(USER_ID);
+        when(accessService.currentUserId()).thenReturn(USER_ID);
         when(service.findAllByUser(USER_ID)).thenReturn(transactions);
         when(applicationService.toResponseDTOs(transactions)).thenReturn(List.of(response()));
 
         // Act
-        var result = mvc.perform(get("/api/transactions").session(session()));
+        var result = mvc.perform(get("/api/transactions"));
 
         // Assert
         result.andExpect(status().isOk())
@@ -88,7 +88,7 @@ class TransactionControllerTest {
         when(recurrenceService.findByTransaction(transaction)).thenReturn(rule);
 
         // Act
-        var result = mvc.perform(get("/api/transactions/{id}", TRANSACTION_ID).session(session()));
+        var result = mvc.perform(get("/api/transactions/{id}", TRANSACTION_ID));
 
         // Assert
         result.andExpect(status().isOk())
@@ -98,7 +98,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.dados.transactionCategoryId").value(4))
                 .andExpect(jsonPath("$.dados.recurrenceFrequency").value("MONTHLY"))
                 .andExpect(jsonPath("$.dados.recurrenceEndDate").value("2027-12-31"));
-        verify(accessService).requireAccess(eq(transaction.getCompany()), any(HttpServletRequest.class));
+        verify(accessService).requireAccess(eq(transaction.getCompany()));
         verify(recurrenceService).findByTransaction(transaction);
     }
 
@@ -108,7 +108,7 @@ class TransactionControllerTest {
         when(applicationService.create(any(TransactionRequestDTO.class))).thenReturn(response());
 
         // Act
-        var result = mvc.perform(post("/api/transactions").session(session())
+        var result = mvc.perform(post("/api/transactions")
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -117,7 +117,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.dados.description").value("Pagamento de servico"))
                 .andExpect(jsonPath("$.dados.method").value("PIX"));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(COMPANY_ID), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(COMPANY_ID));
         order.verify(applicationService).create(argThat(dto ->
                 COMPANY_ID.equals(dto.companyId()) && Long.valueOf(3).equals(dto.bankAccountId())
                         && Long.valueOf(4).equals(dto.transactionCategoryId())
@@ -134,13 +134,13 @@ class TransactionControllerTest {
         when(applicationService.toResponseDTOs(transactions)).thenReturn(List.of(response()));
 
         // Act
-        var result = mvc.perform(get("/api/transactions/bank-account/{id}", 3L).session(session()));
+        var result = mvc.perform(get("/api/transactions/bank-account/{id}", 3L));
 
         // Assert
         result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados[0].bankAccountId").value(3));
         var order = inOrder(accessService, service);
-        order.verify(accessService).requireAccess(eq(bankAccount.getCompany()), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(bankAccount.getCompany()));
         order.verify(service).findByBankAccount(bankAccount);
         verify(applicationService).toResponseDTOs(transactions);
     }
@@ -150,12 +150,12 @@ class TransactionControllerTest {
         // Arrange
         Company company = company();
         List<Transaction> transactions = List.of(transaction());
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findByCompany(company)).thenReturn(transactions);
         when(applicationService.toResponseDTOs(transactions)).thenReturn(List.of(response()));
 
         // Act
-        var result = mvc.perform(get("/api/transactions/company/{id}", COMPANY_ID).session(session()));
+        var result = mvc.perform(get("/api/transactions/company/{id}", COMPANY_ID));
 
         // Assert
         result.andExpect(status().isOk())
@@ -169,13 +169,13 @@ class TransactionControllerTest {
         // Arrange
         Company company = company();
         List<Transaction> transactions = List.of(transaction());
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findLastByCompany(company, 5)).thenReturn(transactions);
         when(applicationService.toResponseDTOs(transactions)).thenReturn(List.of(response()));
 
         // Act
         var result = mvc.perform(get("/api/transactions/company/{id}/last", COMPANY_ID)
-                .param("limit", "5").session(session()));
+                .param("limit", "5"));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados[0].id").value(TRANSACTION_ID));
@@ -192,7 +192,7 @@ class TransactionControllerTest {
         String jsonWithoutCompany = validJson().replace("\"companyId\":7,", "");
 
         // Act
-        var result = mvc.perform(put("/api/transactions/{id}", TRANSACTION_ID).session(session())
+        var result = mvc.perform(put("/api/transactions/{id}", TRANSACTION_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(jsonWithoutCompany));
 
         // Assert
@@ -200,7 +200,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.dados.id").value(TRANSACTION_ID))
                 .andExpect(jsonPath("$.dados.companyId").value(COMPANY_ID));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(transaction.getCompany()), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(transaction.getCompany()));
         order.verify(applicationService).update(eq(TRANSACTION_ID), argThat(dto ->
                 dto.companyId() == null && "Pagamento de servico".equals(dto.description())));
     }
@@ -212,12 +212,12 @@ class TransactionControllerTest {
         when(service.findById(TRANSACTION_ID)).thenReturn(transaction);
 
         // Act
-        var result = mvc.perform(delete("/api/transactions/{id}", TRANSACTION_ID).session(session()));
+        var result = mvc.perform(delete("/api/transactions/{id}", TRANSACTION_ID));
 
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(transaction.getCompany()), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(transaction.getCompany()));
         order.verify(applicationService).delete(TRANSACTION_ID);
     }
 
@@ -227,7 +227,7 @@ class TransactionControllerTest {
         String jsonWithoutCompany = validJson().replace("\"companyId\":7,", "");
 
         // Act
-        var result = mvc.perform(post("/api/transactions").session(session())
+        var result = mvc.perform(post("/api/transactions")
                 .contentType(MediaType.APPLICATION_JSON).content(jsonWithoutCompany));
 
         // Assert
@@ -245,7 +245,7 @@ class TransactionControllerTest {
                 """;
 
         // Act
-        var result = mvc.perform(put("/api/transactions/{id}", TRANSACTION_ID).session(session())
+        var result = mvc.perform(put("/api/transactions/{id}", TRANSACTION_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(invalidJson));
 
         // Assert
@@ -263,7 +263,7 @@ class TransactionControllerTest {
         String invalidJson = validJson().replace("\"PIX\"", "\"INVALIDO\"");
 
         // Act
-        var result = mvc.perform(post("/api/transactions").session(session())
+        var result = mvc.perform(post("/api/transactions")
                 .contentType(MediaType.APPLICATION_JSON).content(invalidJson));
 
         // Assert
@@ -279,7 +279,7 @@ class TransactionControllerTest {
                 .thenThrow(new ResourceNotFoundException("Transacao nao encontrada"));
 
         // Act
-        var result = mvc.perform(get("/api/transactions/{id}", TRANSACTION_ID).session(session()));
+        var result = mvc.perform(get("/api/transactions/{id}", TRANSACTION_ID));
 
         // Assert
         result.andExpect(status().isNotFound())
@@ -291,10 +291,10 @@ class TransactionControllerTest {
     void rejectsCreationWhenUserCannotAccessCompany() throws Exception {
         // Arrange
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(COMPANY_ID), any(HttpServletRequest.class));
+                .when(accessService).requireAccess(eq(COMPANY_ID));
 
         // Act
-        var result = mvc.perform(post("/api/transactions").session(session())
+        var result = mvc.perform(post("/api/transactions")
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -308,10 +308,10 @@ class TransactionControllerTest {
         Transaction transaction = transaction();
         when(service.findById(TRANSACTION_ID)).thenReturn(transaction);
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(transaction.getCompany()), any(HttpServletRequest.class));
+                .when(accessService).requireAccess(eq(transaction.getCompany()));
 
         // Act
-        var result = mvc.perform(delete("/api/transactions/{id}", TRANSACTION_ID).session(session()));
+        var result = mvc.perform(delete("/api/transactions/{id}", TRANSACTION_ID));
 
         // Assert
         result.andExpect(status().isNotFound()).andExpect(jsonPath("$.mensagem").value("Empresa nao encontrada"));
@@ -319,20 +319,9 @@ class TransactionControllerTest {
     }
 
     @Test
-    void rejectsRequestsWithoutSessionBeforeCallingServices() throws Exception {
-        // Act
-        var result = mvc.perform(get("/api/transactions"));
-
-        // Assert
-        result.andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.mensagem").value("Entre para acessar o sistema"));
-        verifyNoInteractions(service, applicationService, bankAccountService, recurrenceService, accessService);
-    }
-
-    @Test
     void rejectsMissingLimitBeforeCallingServices() throws Exception {
         // Act
-        var result = mvc.perform(get("/api/transactions/company/{id}/last", COMPANY_ID).session(session()));
+        var result = mvc.perform(get("/api/transactions/company/{id}/last", COMPANY_ID));
 
         // Assert
         result.andExpect(status().isBadRequest());
@@ -343,12 +332,12 @@ class TransactionControllerTest {
     void returns400WhenServiceRejectsLimitOutsideAllowedRange() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findLastByCompany(company, 0)).thenThrow(new IllegalArgumentException("Limite invalido"));
 
         // Act
         var result = mvc.perform(get("/api/transactions/company/{id}/last", COMPANY_ID)
-                .session(session()).param("limit", "0"));
+                .param("limit", "0"));
 
         // Assert
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensagem").value("Limite invalido"));
@@ -356,11 +345,6 @@ class TransactionControllerTest {
         verifyNoInteractions(applicationService);
     }
 
-    private static MockHttpSession session() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("userId", USER_ID);
-        return session;
-    }
 
     private static Company company() {
         Company company = new Company();

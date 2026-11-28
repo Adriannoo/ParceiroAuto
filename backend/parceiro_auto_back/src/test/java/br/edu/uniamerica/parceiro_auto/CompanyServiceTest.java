@@ -201,22 +201,6 @@ class CompanyServiceTest {
     }
 
     @Test
-    void returnsAllCompaniesFromRepository() {
-        // Arrange
-        List<Company> companies = List.of(company(COMPANY_ID, NORMALIZED_CNPJ, "Minha Empresa"));
-        when(companyRepository.findAll()).thenReturn(companies);
-
-        // Act
-        List<Company> result = service.findAll();
-
-        // Assert
-        assertThat(result).containsExactlyElementsOf(companies);
-        verify(companyRepository).findAll();
-        verifyNoMoreInteractions(companyRepository);
-        verifyNoInteractions(accessService, categoryService, brasilApiClient);
-    }
-
-    @Test
     void returnsCompaniesForRequestedUser() {
         // Arrange
         List<Company> companies = List.of(company(COMPANY_ID, NORMALIZED_CNPJ, "Minha Empresa"));

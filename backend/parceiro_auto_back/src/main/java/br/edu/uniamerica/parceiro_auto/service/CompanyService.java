@@ -66,11 +66,6 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public List<Company> findAll() {
-        return companyRepository.findAll();
-    }
-
-    @Transactional(readOnly = true)
     public List<Company> findAllByUser(Long userId) {
         return companyRepository.findAllByUserCompanies_User_Id(userId);
     }

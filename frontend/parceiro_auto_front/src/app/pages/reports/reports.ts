@@ -15,6 +15,7 @@ import {
 } from '../transactions/transaction.model';
 import { TransactionService } from '../transactions/transaction.service';
 import { TransactionCategoryService } from '../transactions/transaction-category.service';
+import { sumMoney } from '../../shared/money';
 
 type TypeFilter = 'all' | TransactionType;
 type NumberFilter = number | 'all';
@@ -113,15 +114,15 @@ export class Reports implements OnInit {
     return this.bankAccounts().filter((account) => companyId === 'all' || account.companyId === companyId);
   });
 
-  totalIncome = computed(() => this.filteredTransactions()
+  totalIncome = computed(() => sumMoney(this.filteredTransactions()
     .filter((transaction) => transaction.type === 'ENTRADA')
-    .reduce((sum, transaction) => sum + transaction.value, 0));
+    .map((transaction) => transaction.value)));
 
-  totalExpense = computed(() => this.filteredTransactions()
+  totalExpense = computed(() => sumMoney(this.filteredTransactions()
     .filter((transaction) => transaction.type === 'SAIDA')
-    .reduce((sum, transaction) => sum + transaction.value, 0));
+    .map((transaction) => transaction.value)));
 
-  balance = computed(() => this.totalIncome() - this.totalExpense());
+  balance = computed(() => sumMoney([this.totalIncome(), -this.totalExpense()]));
 
   constructor() {
     effect(() => {

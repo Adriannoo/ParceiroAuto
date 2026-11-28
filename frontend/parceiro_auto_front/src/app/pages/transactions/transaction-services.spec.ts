@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -7,7 +8,7 @@ import { TransactionService } from './transaction.service';
 
 describe('Contratos HTTP dos services financeiros', () => {
   let http: HttpTestingController;
-  const base = 'http://localhost:8080/api';
+  const base = environment.apiUrl;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

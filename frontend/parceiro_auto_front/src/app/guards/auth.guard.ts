@@ -1,17 +1,18 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, CanActivateChild, Router, UrlTree } from '@angular/router';
-import { Observable, map } from 'rxjs';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
-@Injectable({ providedIn: 'root' })
-export class AuthGuard implements CanActivate, CanActivateChild {
-  constructor(private authService: AuthService, private router: Router) {}
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const hadToken = auth.isLoggedIn();
 
-  canActivateChild(): Observable<boolean | UrlTree> { return this.canActivate(); }
-
-  canActivate(): Observable<boolean | UrlTree> {
-    return this.authService.checkSession().pipe(
-      map(authenticated => authenticated ? true : this.router.createUrlTree(['/login'])),
-    );
-  }
-}
+  return auth.checkSession().pipe(
+    map(ok => {
+      if (ok) return true;
+      const expired = hadToken && !auth.isLoggedIn();   // tinha token e ele foi apagado = expirou
+      return router.createUrlTree(['/login'], expired ? { queryParams: { motivo: 'expirada' } } : {});
+    }),
+  );
+};
