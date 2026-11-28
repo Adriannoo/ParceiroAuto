@@ -50,7 +50,7 @@ SQL
 
 echo "==> 4/8 Codigo-fonte"
 mkdir -p "$APP_DIR"
-if [ -d "$SRC_DIR/.git" ]; then
+if [[ -d "$SRC_DIR/.git" ]]; then
   git -C "$SRC_DIR" pull --ff-only
 else
   git clone --branch "$BRANCH" "$REPO_URL" "$SRC_DIR"
