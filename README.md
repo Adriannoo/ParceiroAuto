@@ -96,7 +96,7 @@ O script pede apenas a senha do banco e faz o resto:
 5. gera o `.jar` do backend;
 6. grava as variáveis em `/etc/parceiroauto.env` (permissão 600) e registra o serviço `parceiroauto` no systemd;
 7. gera o build do Angular e publica em `/var/www/parceiroauto`;
-8. configura o Nginx com proxy para `/api`, fallback de rotas SPA e limite de 10 tentativas de login por minuto por IP (acima disso, responde `429`).
+8. configura o Nginx com proxy para `/api` e fallback de rotas SPA.
 
 Ao final, ele mostra o endereço. Acesse digitando `http://IP_DA_EC2` (com `http://`, pois a porta 443 não é usada).
 
