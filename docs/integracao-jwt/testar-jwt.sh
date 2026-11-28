@@ -13,8 +13,8 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 req() {
   local method="$1" path="$2" token="$3" data="$4"
   local args=(-s -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' -X "$method" -H "Origin: $ORIGIN")
-  [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
-  [ -n "$data" ] && args+=(-H 'Content-Type: application/json' --data "$data")
+  [[ -n "$token" ]] && args+=(-H "Authorization: Bearer $token")
+  [[ -n "$data" ]] && args+=(-H 'Content-Type: application/json' --data "$data")
   STATUS="$(curl "${args[@]}" "$API$path")"
   BODY="$(cat "$TMP/body" 2>/dev/null)"
   HEADERS="$(tr -d '\r' < "$TMP/headers" 2>/dev/null)"
@@ -25,8 +25,8 @@ check() { # check "descricao" <condicao...>
   if "$@"; then echo "✅ $name"; PASS=$((PASS+1))
   else echo "❌ $name"; echo "     status=$STATUS body=${BODY:0:200}"; FAIL=$((FAIL+1)); fi
 }
-status_is()   { [ "$STATUS" = "$1" ]; }
-status_in()   { for s in "$@"; do [ "$STATUS" = "$s" ] && return 0; done; return 1; }
+status_is()   { [[ "$STATUS" = "$1" ]]; }
+status_in()   { for s in "$@"; do [[ "$STATUS" = "$s" ]] && return 0; done; return 1; }
 body_has()    { grep -q -- "$1" <<< "$BODY"; }
 has_cors()    { grep -qi "^access-control-allow-origin: $ORIGIN" <<< "$HEADERS"; }
 json_token()  { sed -n 's/.*"token":"\([^"]*\)".*/\1/p' <<< "$BODY"; }
@@ -36,8 +36,8 @@ json_id()     { sed -n 's/.*"dados":{[^}]*"id":\([0-9]*\).*/\1/p' <<< "$BODY" | 
 cnpj() {
   local n=() i s d w1=(5 4 3 2 9 8 7 6 5 4 3 2) w2=(6 5 4 3 2 9 8 7 6 5 4 3 2)
   for i in $(seq 1 8); do n+=($((RANDOM % 10))); done; n+=(0 0 0 1)
-  s=0; for i in $(seq 0 11); do s=$((s + n[i]*w1[i])); done; d=$((s % 11)); n+=($([ $d -lt 2 ] && echo 0 || echo $((11-d))))
-  s=0; for i in $(seq 0 12); do s=$((s + n[i]*w2[i])); done; d=$((s % 11)); n+=($([ $d -lt 2 ] && echo 0 || echo $((11-d))))
+  s=0; for i in $(seq 0 11); do s=$((s + n[i]*w1[i])); done; d=$((s % 11)); n+=($([[ $d -lt 2 ]] && echo 0 || echo $((11-d))))
+  s=0; for i in $(seq 0 12); do s=$((s + n[i]*w2[i])); done; d=$((s % 11)); n+=($([[ $d -lt 2 ]] && echo 0 || echo $((11-d))))
   printf '%s' "${n[@]}"
 }
 
@@ -70,7 +70,7 @@ check "Login devolve dados.user com login" body_has "\"user\":{[^}]*\"login\":\"
 TOKEN_A="$(json_token)"
 
 PAYLOAD="$(cut -d. -f2 <<< "$TOKEN_A" | tr '_-' '/+')"
-while [ $(( ${#PAYLOAD} % 4 )) -ne 0 ]; do PAYLOAD="$PAYLOAD="; done
+while [[ $(( ${#PAYLOAD} % 4 )) -ne 0 ]]; do PAYLOAD="$PAYLOAD="; done
 CLAIMS="$(base64 -d <<< "$PAYLOAD" 2>/dev/null)"
 check "Token tem expiracao (claim exp)" grep -q '"exp"' <<< "$CLAIMS"
 
@@ -119,4 +119,4 @@ check "Dono da empresa acessa normalmente (200)" status_is 200
 
 echo
 echo "Resultado: $PASS ok, $FAIL falha(s)"
-[ "$FAIL" -eq 0 ]
+[[ "$FAIL" -eq 0 ]]

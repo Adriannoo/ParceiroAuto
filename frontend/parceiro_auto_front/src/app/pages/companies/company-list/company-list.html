@@ -11,14 +11,17 @@
 </div>
 
 <div class="filters">
+  <label for="company-search" class="visually-hidden">Buscar empresas</label>
   <input
+    id="company-search"
     type="search"
     class="form-control search"
     placeholder="Buscar por razão social, fantasia ou CNPJ"
     [ngModel]="searchTerm()"
     (ngModelChange)="searchTerm.set($event)" />
 
-  <select class="form-select filter-select" [ngModel]="taxRegime()" (ngModelChange)="taxRegime.set($event)">
+  <label for="company-tax-regime-filter" class="visually-hidden">Filtrar por regime tributário</label>
+  <select id="company-tax-regime-filter" class="form-select filter-select" [ngModel]="taxRegime()" (ngModelChange)="taxRegime.set($event)">
     <option value="all">Todos os regimes</option>
     @for (r of taxRegimes; track r.value) {
       <option [value]="r.value">{{ r.label }}</option>

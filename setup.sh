@@ -94,7 +94,7 @@ systemctl restart parceiroauto
 
 echo "==> 7/8 Build do frontend"
 cd "$SRC_DIR/frontend/parceiro_auto_front"
-npm ci --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 NG_CLI_ANALYTICS=false npm run build
 mkdir -p "$WEB_DIR"
 rm -rf "${WEB_DIR:?}"/*
