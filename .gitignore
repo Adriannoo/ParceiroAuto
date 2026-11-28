@@ -40,6 +40,8 @@ node_modules/
 # Ferramentas locais de qualidade, tokens e relatorios
 /.tools/
 /.quality-local/
+.codex/
+/scripts/
 .scannerwork/
 **/jmeter/local.properties
 

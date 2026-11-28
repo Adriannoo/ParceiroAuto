@@ -1,6 +1,6 @@
 # ParceiroAuto
 
-Projeto Integrador do semestre de Engenharia de Software: um sistema contábil com cadastro de empresas, usuários, contas bancárias, categorias e movimentações financeiras, incluindo regras de recorrência. A integração entre back e front está em andamento.
+Projeto Integrador do semestre de Engenharia de Software: um sistema contábil com cadastro de empresas, usuários, contas bancárias, categorias e movimentações financeiras, incluindo regras de recorrência. A aplicação roda em produção na AWS (EC2), com deploy automatizado por script.
 
 ## Tecnologias
 
@@ -22,12 +22,11 @@ Os DTOs estão separados por assunto: `user`, `company`, `bankaccount`, `transac
 
 ## Como executar
 
-**Back:** configure um JDK compatível com Java 21 e mantenha o PostgreSQL disponível. Copie `application.properties.example` para `application.properties` em `backend/parceiro_auto_back/src/main/resources` e ajuste a conexão para seu ambiente. O arquivo local não é versionado. Recarregue o Maven no IntelliJ e execute `Projeto4periodoApplication`.
+**Back:** configure um JDK compatível com Java 21 e mantenha o PostgreSQL disponível. O `application.properties` é versionado e não contém senhas: os dados sensíveis vêm de variáveis de ambiente. Antes de iniciar, defina `DB_PASSWORD` com a senha do seu PostgreSQL local (e, se necessário, `DB_USER` e `DB_URL`). No IntelliJ, use *Run Configuration → Environment variables*; pelo terminal, na pasta do back:
 
-Com `JAVA_HOME` configurado, também é possível iniciar pelo terminal, na pasta do back:
-
-```powershell
-./mvnw.cmd spring-boot:run
+```cmd
+set DB_PASSWORD=sua_senha_local
+mvnw.cmd spring-boot:run
 ```
 
 As migrations ficam em `src/main/resources/db/migration` e são executadas pelo Flyway na inicialização. A API usa `http://localhost:8080` por padrão.
@@ -49,13 +48,94 @@ A V2 cria o usuario gustavo@empresa.com com senha 123456 e popula o ambiente dem
 
 Veja o [guia do frontend](docs/frontend.md) para organização, services, modais, testes e pendências da entrega. Os services de lançamentos, categorias e recorrências estão separados. O SweetAlert2 informa o resultado da exclusão de empresas, preservando o modal de confirmação.
 
+## Deploy na AWS (EC2)
+
+Em produção, tudo roda em uma única instância EC2. Só a porta 80 fica aberta para a aplicação; o Spring e o PostgreSQL atendem apenas dentro da máquina.
+
+```
+Navegador ──porta 80──▶ Nginx ─┬─ /        → build do Angular (arquivos estáticos)
+                               └─ /api/... → Spring Boot (127.0.0.1:8080)
+                                                  │
+                                                  ▼
+                                           PostgreSQL (127.0.0.1:5432)
+```
+
+### 1. Criar a instância
+
+No console da AWS, crie uma instância com:
+
+- **AMI:** Ubuntu Server
+- **Tipo:** t3.small (2 GB de RAM)
+- **Disco:** 20 GB (8 GB não comportam os builds)
+- **Key pair:** a sua chave SSH
+- **Security Group:**
+
+| Tipo | Porta | Origem |
+|---|---|---|
+| SSH | 22 | seu IP (recomendado) |
+| HTTP | 80 | 0.0.0.0/0 |
+
+As portas 8080 (Spring) e 5432 (PostgreSQL) **não** devem ser liberadas.
+
+### 2. Executar o script de provisionamento
+
+Conecte na instância e execute:
+
+```bash
+ssh -i sua-chave ubuntu@IP_DA_EC2
+curl -fsSL https://raw.githubusercontent.com/Adriannoo/ParceiroAuto/main/setup.sh -o setup.sh
+sudo bash setup.sh
+```
+
+O script pede apenas a senha do banco e faz o resto:
+
+1. cria 2 GB de swap para o build não esgotar a memória;
+2. instala Java 21, PostgreSQL, Nginx, Node.js, npm e Git;
+3. cria o usuário e o banco `parceiro_auto`;
+4. clona o repositório em `/opt/parceiroauto/src`;
+5. gera o `.jar` do backend;
+6. grava as variáveis em `/etc/parceiroauto.env` (permissão 600) e registra o serviço `parceiroauto` no systemd;
+7. gera o build do Angular e publica em `/var/www/parceiroauto`;
+8. configura o Nginx com proxy para `/api` e fallback de rotas SPA.
+
+Ao final, ele mostra o endereço. Acesse digitando `http://IP_DA_EC2` (com `http://`, pois a porta 443 não é usada).
+
+### 3. Atualizar a aplicação
+
+Depois de novos commits na `main`, execute o mesmo script de novo: `sudo bash setup.sh`. Ele baixa o código atualizado, refaz os builds e reinicia os serviços, sem recriar o que já existe. Uma nova chave JWT é gerada, então os usuários precisam entrar novamente.
+
+### 4. Logs e diagnóstico
+
+| Comando | Para quê |
+|---|---|
+| `systemctl status parceiroauto` | estado do backend |
+| `journalctl -u parceiroauto -f` | logs do backend ao vivo |
+| `journalctl -u parceiroauto -n 100` | últimas 100 linhas |
+| `sudo systemctl restart parceiroauto` | reiniciar o backend |
+| `sudo nginx -t` | validar a configuração do Nginx |
+| `sudo tail -f /var/log/nginx/error.log` | erros do Nginx |
+| `curl -i localhost/api/companies` | testar a API pela máquina (esperado: 401) |
+
+### Onde fica cada coisa
+
+| Caminho | Conteúdo |
+|---|---|
+| `/opt/parceiroauto/src` | código-fonte clonado |
+| `/opt/parceiroauto/app.jar` | backend em execução |
+| `/etc/parceiroauto.env` | senha do banco e chave JWT (somente root) |
+| `/etc/systemd/system/parceiroauto.service` | definição do serviço |
+| `/etc/nginx/sites-available/parceiroauto` | configuração do Nginx |
+| `/var/www/parceiroauto` | build do Angular |
+
+Nenhuma credencial fica no código ou no Git: elas existem só no `/etc/parceiroauto.env` de cada servidor.
+
 ## Testes e qualidade
 
 O backend usa JUnit, Mockito e JaCoCo. O Maven exige 90% de linhas, instrucoes e decisoes no total e por classe. Na validacao de 23/10/2026, foram executados 329 testes sem falhas, incluindo PostgreSQL: 100% das linhas e 97,99% das decisoes cobertas. O Sonar aprovou o Quality Gate com 0% de duplicacao, zero bugs, vulnerabilidades e code smells, e nota A. Veja o [guia de testes e qualidade](docs/testes-qualidade.md) para repetir a verificacao. JMeter executa verificacoes HTTP locais separadamente.
 
 ### Como usar as ferramentas, passo a passo
 
-Um script `.ps1` e um arquivo com comandos do PowerShell. Os arquivos em `scripts/qualidade` automatizam tarefas de teste e analise; podem ser lidos antes da execucao e ficam no Git para a equipe utilizar. As ferramentas instaladas em `.tools` e as credenciais em `.quality-local` ficam fora do Git.
+Os arquivos `.ps1` em `scripts/qualidade` automatizam tarefas de teste e análise nesta cópia local do projeto. A pasta é ignorada pelo Git; mantenha os scripts disponíveis no ambiente para executar essas etapas. As ferramentas instaladas em `.tools` e as credenciais em `.quality-local` também ficam fora do Git.
 
 **1. Preparar o terminal.** Abra um terminal PowerShell na raiz `ParceiroAuto`, onde fica este README. Pode ser o terminal do IntelliJ. Configure o caminho do JDK instalado na sua maquina:
 
