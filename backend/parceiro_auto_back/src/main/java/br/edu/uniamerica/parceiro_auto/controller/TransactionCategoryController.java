@@ -8,7 +8,6 @@ import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.TransactionCategory;
 import br.edu.uniamerica.parceiro_auto.service.TransactionCategoryService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
-import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -50,9 +49,8 @@ public class TransactionCategoryController {
     @GetMapping("/company/{companyId}")
     @Operation(summary = "Listar categorias de movimentacao da empresa")
     public ResponseEntity<ApiResponse<List<TransactionCategoryResponseDTO>>> findByCompany(@PathVariable Long companyId,
-            @RequestParam(defaultValue = "false") boolean includeInactive,
-            HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+            @RequestParam(defaultValue = "false") boolean includeInactive) {
+        Company company = companyAccessService.requireCompany(companyId);
 
         // Converte as entidades em DTOs para devolver apenas os dados da resposta.
         List<TransactionCategoryResponseDTO> categories = (includeInactive ? transactionCategoryService.findAllByCompany(company)
@@ -72,10 +70,9 @@ public class TransactionCategoryController {
     @Operation(summary = "Cadastrar categoria de movimentacao")
     public ResponseEntity<ApiResponse<TransactionCategoryResponseDTO>> create(
             @PathVariable Long companyId,
-            @Valid @RequestBody TransactionCategoryRequestDTO dto,
-            HttpServletRequest request
+            @Valid @RequestBody TransactionCategoryRequestDTO dto
     ) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+        Company company = companyAccessService.requireCompany(companyId);
 
         // O tratamento dos erros fica centralizado no GlobalExceptionHandler.
         TransactionCategory category = transactionCategoryService.createCategory(company, dto.name(), dto.type());
@@ -90,8 +87,8 @@ public class TransactionCategoryController {
     @DeleteMapping("/company/{companyId}/{categoryId}")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Categoria inativada", content = @io.swagger.v3.oas.annotations.media.Content)
     @Operation(summary = "Inativar categoria de movimentacao")
-    public ResponseEntity<Void> delete(@PathVariable Long companyId, @PathVariable Long categoryId, HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+    public ResponseEntity<Void> delete(@PathVariable Long companyId, @PathVariable Long categoryId) {
+        Company company = companyAccessService.requireCompany(companyId);
 
         transactionCategoryService.deactivateCategory(company, categoryId);
 
@@ -106,10 +103,9 @@ public class TransactionCategoryController {
     public ResponseEntity<ApiResponse<TransactionCategoryResponseDTO>> update(
             @PathVariable Long companyId,
             @PathVariable Long categoryId,
-            @Valid @RequestBody TransactionCategoryRequestDTO dto,
-            HttpServletRequest request
+            @Valid @RequestBody TransactionCategoryRequestDTO dto
     ) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+        Company company = companyAccessService.requireCompany(companyId);
 
         TransactionCategory category = transactionCategoryService.updateCategory(company, categoryId, dto.name(), dto.type());
 

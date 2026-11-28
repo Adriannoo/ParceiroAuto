@@ -223,6 +223,33 @@ Escolha uma operação, clique em **Try it out**, preencha os dados e use **Exec
 
 O [guia da API](docs/api.md) reúne as rotas, exemplos e regras de uso do backend.
 
+### Autenticação (JWT)
+
+A API usa Spring Security com token JWT, e o servidor não guarda sessão (stateless). O login (`POST /api/users/login`) e o cadastro (`POST /api/users`) devolvem o token em `dados.token`. As demais rotas exigem o header `Authorization: Bearer <token>`, que o front envia automaticamente pelo HTTP Interceptor.
+
+| Situação | Resposta |
+|---|---|
+| Sem token, ou com token inválido ou expirado | `401` com `{"mensagem": "...", "dados": null}` |
+| Login ou senha errados | `401` com `"Login ou senha invalidos!"` |
+| Empresa (ou dado dela) que pertence a outro usuário | `403` |
+| Empresa que não existe | `404` |
+
+Para rodar o back localmente, além de `DB_PASSWORD`, defina `JWT_SECRET`, com pelo menos 32 caracteres. Sem essa variável, a aplicação não inicia:
+
+```cmd
+set DB_PASSWORD=sua_senha_local
+set JWT_SECRET=uma-chave-local-com-pelo-menos-32-caracteres
+mvnw.cmd spring-boot:run
+```
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `JWT_SECRET` | (obrigatória) | chave que assina os tokens (HS256) |
+| `JWT_EXPIRATION_MS` | `3600000` (1 hora) | validade do token |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | origens do front em desenvolvimento; no EC2, o Nginx serve front e API no mesmo endereço |
+
+Com o back rodando, `bash docs/integracao-jwt/testar-jwt.sh` confere o contrato entre front e back. O resultado esperado é tudo ✅. O contrato completo está em [docs/integracao-jwt/contrato-backend.md](docs/integracao-jwt/contrato-backend.md).
+
 Exemplo de corpo para `POST /api/transactions`:
 
 ```json

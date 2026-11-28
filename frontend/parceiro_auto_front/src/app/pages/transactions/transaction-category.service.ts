@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse } from '../../models/api-response.model';
 import { TransactionCategory, TransactionCategoryRequest } from './transaction.model';
+import { environment } from '../../../environments/environment';
 
 // Centraliza as chamadas de categorias de transacoes.
 @Injectable({ providedIn: 'root' })
 export class TransactionCategoryService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/transaction-categories';
+  private readonly apiUrl = `${environment.apiUrl}/transaction-categories`;
 
   listCategoriesByCompany(companyId: number, includeInactive = false): Observable<TransactionCategory[]> {
     return this.http.get<ApiResponse<TransactionCategory[]>>(`${this.apiUrl}/company/${companyId}${includeInactive ? "?includeInactive=true" : ""}`).pipe(

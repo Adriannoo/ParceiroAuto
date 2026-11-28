@@ -6,7 +6,6 @@ import br.edu.uniamerica.parceiro_auto.controller.dto.recurrence.RecurringTransa
 import br.edu.uniamerica.parceiro_auto.entity.Company;
 import jakarta.validation.Valid;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
-import jakarta.servlet.http.HttpServletRequest;
 import br.edu.uniamerica.parceiro_auto.service.RecurrenceRuleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,10 +40,9 @@ public class RecurrenceRuleController {
     @Operation(summary = "Listar proximas movimentacoes recorrentes")
     public ResponseEntity<ApiResponse<List<RecurringTransactionResponseDTO>>> findNextByCompany(
             @PathVariable Long companyId,
-            @RequestParam(defaultValue = "3") int limit,
-            HttpServletRequest request
+            @RequestParam(defaultValue = "3") int limit
     ) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+        Company company = companyAccessService.requireCompany(companyId);
 
         return ResponseEntity.ok(new ApiResponse<>(
                 "Proximas recorrencias listadas com sucesso!",
@@ -55,8 +53,8 @@ public class RecurrenceRuleController {
     // GET: lista as regras que ainda possuem uma proxima data disponivel.
     @GetMapping("/company/{companyId}")
     @Operation(summary = "Listar recorrencias da empresa")
-    public ResponseEntity<ApiResponse<List<RecurringTransactionResponseDTO>>> findByCompany(@PathVariable Long companyId, HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+    public ResponseEntity<ApiResponse<List<RecurringTransactionResponseDTO>>> findByCompany(@PathVariable Long companyId) {
+        Company company = companyAccessService.requireCompany(companyId);
 
         return ResponseEntity.ok(new ApiResponse<>(
                 "Recorrencias listadas com sucesso!",
@@ -69,12 +67,11 @@ public class RecurrenceRuleController {
     @Operation(summary = "Editar recorrencia")
     public ResponseEntity<ApiResponse<RecurringTransactionResponseDTO>> update(
             @PathVariable Long id,
-            @Valid @RequestBody RecurrenceRuleRequestDTO dto,
-            HttpServletRequest request
+            @Valid @RequestBody RecurrenceRuleRequestDTO dto
     ) {
         var rule = recurrenceRuleService.findById(id);
         if (rule == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
-        companyAccessService.requireAccess(rule.getTransaction().getCompany(), request);
+        companyAccessService.requireAccess(rule.getTransaction().getCompany());
         RecurringTransactionResponseDTO updated = recurrenceRuleService.update(id, dto.frequency(), dto.endDate());
         if (updated == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
@@ -86,10 +83,10 @@ public class RecurrenceRuleController {
     @DeleteMapping("/{id}")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Recorrencia encerrada", content = @io.swagger.v3.oas.annotations.media.Content)
     @Operation(summary = "Encerrar recorrencia")
-    public ResponseEntity<Void> delete(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         var rule = recurrenceRuleService.findById(id);
         if (rule == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
-        companyAccessService.requireAccess(rule.getTransaction().getCompany(), request);
+        companyAccessService.requireAccess(rule.getTransaction().getCompany());
         if (!recurrenceRuleService.delete(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
         }

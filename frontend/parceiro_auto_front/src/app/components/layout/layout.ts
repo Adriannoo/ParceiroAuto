@@ -52,12 +52,8 @@ export class Layout implements OnInit {
   }
 
   logout(): void {
-    this.authService.logout().subscribe({
-      next: () => {
-        this.currentCompanyService.setCurrentCompanyId(null);
-        this.router.navigate(['/login']);
-      },
-      error: () => window.alert('Nao foi possivel encerrar a sessao. Tente novamente.'),
-    });
+    this.authService.logout();
+    this.currentCompanyService.setCurrentCompanyId(null);
+    this.router.navigate(['/login']);
   }
 }

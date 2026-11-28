@@ -7,12 +7,11 @@ import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
 import br.edu.uniamerica.parceiro_auto.service.TransactionCategoryService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TransactionCategoryController.class)
+@AutoConfigureMockMvc(addFilters = false) // seguranca coberta em UserAuthenticationTest
 class TransactionCategoryControllerTest {
 
     private static final Long USER_ID = 42L;
@@ -49,12 +49,12 @@ class TransactionCategoryControllerTest {
     void listsOnlyActiveCategoriesByDefaultAfterCheckingCompanyAccess() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.findActiveByCompany(company)).thenReturn(List.of(category(true)));
 
         // Act
         var result = mvc.perform(get("/api/transaction-categories/company/{companyId}", COMPANY_ID)
-                .session(session()));
+                );
 
         // Assert
         result.andExpect(status().isOk())
@@ -62,7 +62,7 @@ class TransactionCategoryControllerTest {
                 .andExpect(jsonPath("$.dados[0].id").value(CATEGORY_ID))
                 .andExpect(jsonPath("$.dados[0].companyId").value(COMPANY_ID))
                 .andExpect(jsonPath("$.dados[0].active").value(true));
-        verify(accessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(accessService).requireCompany(eq(COMPANY_ID));
         verify(categoryService).findActiveByCompany(company);
         verifyNoMoreInteractions(accessService, categoryService);
     }
@@ -71,12 +71,12 @@ class TransactionCategoryControllerTest {
     void includesInactiveCategoriesOnlyWhenRequested() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.findAllByCompany(company)).thenReturn(List.of(category(true), inactiveCategory()));
 
         // Act
         var result = mvc.perform(get("/api/transaction-categories/company/{companyId}", COMPANY_ID)
-                .param("includeInactive", "true").session(session()));
+                .param("includeInactive", "true"));
 
         // Assert
         result.andExpect(status().isOk())
@@ -91,13 +91,13 @@ class TransactionCategoryControllerTest {
     void createsCategoryAndReturnsCreatedResponse() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.createCategory(company, "Servicos", TransactionType.ENTRADA))
                 .thenReturn(category(true));
 
         // Act
         var result = mvc.perform(post("/api/transaction-categories/company/{companyId}", COMPANY_ID)
-                .session(session()).contentType(MediaType.APPLICATION_JSON).content(validJson()));
+                .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
         result.andExpect(status().isCreated())
@@ -105,7 +105,7 @@ class TransactionCategoryControllerTest {
                 .andExpect(jsonPath("$.dados.id").value(CATEGORY_ID))
                 .andExpect(jsonPath("$.dados.name").value("Servicos"))
                 .andExpect(jsonPath("$.dados.type").value("ENTRADA"));
-        verify(accessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(accessService).requireCompany(eq(COMPANY_ID));
         verify(categoryService).createCategory(company, "Servicos", TransactionType.ENTRADA);
         verifyNoMoreInteractions(accessService, categoryService);
     }
@@ -117,7 +117,7 @@ class TransactionCategoryControllerTest {
 
         // Act
         var result = mvc.perform(post("/api/transaction-categories/company/{companyId}", COMPANY_ID)
-                .session(session()).contentType(MediaType.APPLICATION_JSON).content(invalidJson));
+                .contentType(MediaType.APPLICATION_JSON).content(invalidJson));
 
         // Assert
         result.andExpect(status().isBadRequest())
@@ -130,12 +130,12 @@ class TransactionCategoryControllerTest {
     @Test
     void returns404WhenUserCannotAccessCompanyBeforeListingCategories() throws Exception {
         // Arrange
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class)))
+        when(accessService.requireCompany(eq(COMPANY_ID)))
                 .thenThrow(new ResourceNotFoundException("Empresa nao encontrada"));
 
         // Act
         var result = mvc.perform(get("/api/transaction-categories/company/{companyId}", COMPANY_ID)
-                .session(session()));
+                );
 
         // Assert
         result.andExpect(status().isNotFound())
@@ -147,16 +147,16 @@ class TransactionCategoryControllerTest {
     void deactivatesCategoryAndReturnsNoContent() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
 
         // Act
         var result = mvc.perform(delete(
                 "/api/transaction-categories/company/{companyId}/{categoryId}", COMPANY_ID, CATEGORY_ID)
-                .session(session()));
+                );
 
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
-        verify(accessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        verify(accessService).requireCompany(eq(COMPANY_ID));
         verify(categoryService).deactivateCategory(company, CATEGORY_ID);
         verifyNoMoreInteractions(accessService, categoryService);
     }
@@ -164,13 +164,13 @@ class TransactionCategoryControllerTest {
     @Test
     void returns404AndDoesNotDeactivateWhenUserCannotAccessCompany() throws Exception {
         // Arrange
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class)))
+        when(accessService.requireCompany(eq(COMPANY_ID)))
                 .thenThrow(new ResourceNotFoundException("Empresa nao encontrada"));
 
         // Act
         var result = mvc.perform(delete(
                 "/api/transaction-categories/company/{companyId}/{categoryId}", COMPANY_ID, CATEGORY_ID)
-                .session(session()));
+                );
 
         // Assert
         result.andExpect(status().isNotFound());
@@ -184,14 +184,14 @@ class TransactionCategoryControllerTest {
         TransactionCategory updated = category(true);
         updated.setName("Nova categoria");
         updated.setType(TransactionType.SAIDA);
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.updateCategory(company, CATEGORY_ID, "Nova categoria", TransactionType.SAIDA)
         ).thenReturn(updated);
 
         // Act
         var result = mvc.perform(put(
                 "/api/transaction-categories/company/{companyId}/{categoryId}", COMPANY_ID, CATEGORY_ID)
-                .session(session()).contentType(MediaType.APPLICATION_JSON).content(
+                .contentType(MediaType.APPLICATION_JSON).content(
                         "{\"name\":\"Nova categoria\",\"type\":\"SAIDA\"}"));
 
         // Assert
@@ -206,14 +206,14 @@ class TransactionCategoryControllerTest {
     void returns400WhenCategoryUpdateViolatesBusinessRule() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.updateCategory(company, CATEGORY_ID, "Servicos", TransactionType.SAIDA))
                 .thenThrow(new IllegalArgumentException("Ja existe uma categoria com esse nome."));
 
         // Act
         var result = mvc.perform(put(
                 "/api/transaction-categories/company/{companyId}/{categoryId}", COMPANY_ID, CATEGORY_ID)
-                .session(session()).contentType(MediaType.APPLICATION_JSON).content(
+                .contentType(MediaType.APPLICATION_JSON).content(
                         "{\"name\":\"Servicos\",\"type\":\"SAIDA\"}"));
 
         // Assert
@@ -222,11 +222,6 @@ class TransactionCategoryControllerTest {
         verify(categoryService).updateCategory(company, CATEGORY_ID, "Servicos", TransactionType.SAIDA);
     }
 
-    private static MockHttpSession session() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("userId", USER_ID);
-        return session;
-    }
 
     private static Company company() {
         Company company = new Company();

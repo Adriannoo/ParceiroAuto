@@ -16,7 +16,7 @@ import { BankAccountForm } from './pages/bank-accounts/bank-account-form/bank-ac
 
 import { TransactionList } from './pages/transactions/transaction-list/transaction-list';
 import { TransactionForm } from './pages/transactions/transaction-form/transaction-form';
-import { AuthGuard } from './guards/auth.guard';
+import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -26,8 +26,8 @@ export const routes: Routes = [
   {
     path: '',
     component: Layout,
-    canActivate: [AuthGuard],
-    canActivateChild: [AuthGuard],
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
       { path: 'dashboard', component: Dashboard, title: 'Visão geral' },
 

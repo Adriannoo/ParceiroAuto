@@ -6,7 +6,6 @@ import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionMethod;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
 import br.edu.uniamerica.parceiro_auto.service.*;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.flyway.enabled=false",
         "integrations.brasil-api.url=http://127.0.0.1:1"
 })
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 class ApiDocumentationAndValidationTest {
     @Autowired MockMvc mvc;
     @Autowired Validator validator;
@@ -54,12 +53,9 @@ class ApiDocumentationAndValidationTest {
     @MockitoBean TransactionApplicationService transactionApplicationService;
 
     @org.junit.jupiter.api.BeforeEach
-    void authenticatedRequests(@Autowired org.springframework.web.context.WebApplicationContext context) {
-        var session = new org.springframework.mock.web.MockHttpSession();
-        session.setAttribute("userId", 1L);
-        mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
-                .defaultRequest(get("/").session(session)).build();
-        org.mockito.Mockito.when(companyAccessService.currentUserId(org.mockito.ArgumentMatchers.any())).thenReturn(1L);
+    void authenticatedRequests() {
+        // Os filtros de seguranca ficam desligados aqui (addFilters = false); o usuario logado vem do mock.
+        org.mockito.Mockito.when(companyAccessService.currentUserId()).thenReturn(1L);
     }
 
     @Test
@@ -73,7 +69,7 @@ class ApiDocumentationAndValidationTest {
         category.setType(TransactionType.ENTRADA);
         category.setActive(false);
         when(companyService.findById(1L)).thenReturn(Optional.of(company));
-        when(companyAccessService.requireCompany(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(HttpServletRequest.class))).thenReturn(company);
+        when(companyAccessService.requireCompany(org.mockito.ArgumentMatchers.eq(1L))).thenReturn(company);
         when(transactionCategoryService.findAllByCompany(company)).thenReturn(java.util.List.of(category));
         when(transactionCategoryService.findActiveByCompany(company)).thenReturn(java.util.List.of());
         mvc.perform(get("/api/transaction-categories/company/1?includeInactive=true"))
@@ -127,7 +123,7 @@ class ApiDocumentationAndValidationTest {
         account.setId(2L);
         account.setCompany(company);
         when(companyService.findById(1L)).thenReturn(Optional.of(company));
-        when(companyAccessService.requireCompany(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(HttpServletRequest.class))).thenReturn(company);
+        when(companyAccessService.requireCompany(org.mockito.ArgumentMatchers.eq(1L))).thenReturn(company);
         when(bankAccountService.createBankAccount(company, "Banco", "1234", "123456", "CORRENTE", false))
                 .thenReturn(account);
 
@@ -196,6 +192,18 @@ class ApiDocumentationAndValidationTest {
                 .andExpect(jsonPath("$.paths['/api/companies'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/bank-accounts/company/{companyId}'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/users/login'].post").exists());
+    }
+
+    // O botao "Authorize" do Swagger depende do esquema bearerAuth; login e cadastro ficam sem cadeado.
+    @Test
+    void documentsJwtBearerAuthentication() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"))
+                .andExpect(jsonPath("$.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/users/login'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/users'].post.security").isEmpty());
     }
 
     @Test

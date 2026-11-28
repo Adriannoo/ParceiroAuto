@@ -10,12 +10,11 @@ import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
 import br.edu.uniamerica.parceiro_auto.service.RecurrenceRuleService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // Carrega apenas a camada web, mantendo os services simulados.
 @WebMvcTest(RecurrenceRuleController.class)
+@AutoConfigureMockMvc(addFilters = false) // seguranca coberta em UserAuthenticationTest
 class RecurrenceRuleControllerTest {
 
     private static final Long COMPANY_ID = 7L;
@@ -49,11 +49,11 @@ class RecurrenceRuleControllerTest {
     void listsCompanyRecurrencesAfterCheckingAccess() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findByCompany(company)).thenReturn(List.of(response()));
 
         // Act
-        var result = mvc.perform(get("/api/recurrence-rules/company/{id}", COMPANY_ID).session(session()));
+        var result = mvc.perform(get("/api/recurrence-rules/company/{id}", COMPANY_ID));
 
         // Assert
         result.andExpect(status().isOk())
@@ -62,7 +62,7 @@ class RecurrenceRuleControllerTest {
                 .andExpect(jsonPath("$.dados[0].companyId").value(COMPANY_ID))
                 .andExpect(jsonPath("$.dados[0].frequency").value("MONTHLY"));
         var order = inOrder(accessService, service);
-        order.verify(accessService).requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class));
+        order.verify(accessService).requireCompany(eq(COMPANY_ID));
         order.verify(service).findByCompany(company);
     }
 
@@ -70,11 +70,11 @@ class RecurrenceRuleControllerTest {
     void listsNextRecurrencesUsingDefaultLimitOfThree() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findNextByCompany(company, 3)).thenReturn(List.of(response()));
 
         // Act
-        var result = mvc.perform(get("/api/recurrence-rules/company/{id}/next", COMPANY_ID).session(session()));
+        var result = mvc.perform(get("/api/recurrence-rules/company/{id}/next", COMPANY_ID));
 
         // Assert
         result.andExpect(status().isOk())
@@ -86,12 +86,12 @@ class RecurrenceRuleControllerTest {
     void forwardsRequestedLimitAndReturnsEmptyListWhenThereAreNoRecurrences() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID), any(HttpServletRequest.class))).thenReturn(company);
+        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
         when(service.findNextByCompany(company, 5)).thenReturn(List.of());
 
         // Act
         var result = mvc.perform(get("/api/recurrence-rules/company/{id}/next", COMPANY_ID)
-                .param("limit", "5").session(session()));
+                .param("limit", "5"));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados").isEmpty());
@@ -106,7 +106,7 @@ class RecurrenceRuleControllerTest {
         when(service.update(RULE_ID, RecurrenceFrequency.MONTHLY, END_DATE)).thenReturn(response());
 
         // Act
-        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID).session(session())
+        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -116,7 +116,7 @@ class RecurrenceRuleControllerTest {
                 .andExpect(jsonPath("$.dados.endDate").value("2027-12-31"));
         var order = inOrder(accessService, service);
         order.verify(service).findById(RULE_ID);
-        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
         order.verify(service).update(RULE_ID, RecurrenceFrequency.MONTHLY, END_DATE);
     }
 
@@ -126,7 +126,7 @@ class RecurrenceRuleControllerTest {
         String invalidJson = "{}";
 
         // Act
-        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID).session(session())
+        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(invalidJson));
 
         // Assert
@@ -142,7 +142,7 @@ class RecurrenceRuleControllerTest {
         when(service.findById(RULE_ID)).thenReturn(null);
 
         // Act
-        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID).session(session())
+        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -159,7 +159,7 @@ class RecurrenceRuleControllerTest {
         when(service.update(RULE_ID, RecurrenceFrequency.MONTHLY, END_DATE)).thenReturn(null);
 
         // Act
-        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID).session(session())
+        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -176,7 +176,7 @@ class RecurrenceRuleControllerTest {
                 .thenThrow(new IllegalArgumentException("Data final invalida"));
 
         // Act
-        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID).session(session())
+        var result = mvc.perform(put("/api/recurrence-rules/{id}", RULE_ID)
                 .contentType(MediaType.APPLICATION_JSON).content(validJson()));
 
         // Assert
@@ -193,13 +193,13 @@ class RecurrenceRuleControllerTest {
         when(service.delete(RULE_ID)).thenReturn(true);
 
         // Act
-        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID).session(session()));
+        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID));
 
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
         var order = inOrder(accessService, service);
         order.verify(service).findById(RULE_ID);
-        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()), any(HttpServletRequest.class));
+        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
         order.verify(service).delete(RULE_ID);
     }
 
@@ -209,7 +209,7 @@ class RecurrenceRuleControllerTest {
         when(service.findById(RULE_ID)).thenReturn(null);
 
         // Act
-        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID).session(session()));
+        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID));
 
         // Assert
         result.andExpect(status().isNotFound())
@@ -225,7 +225,7 @@ class RecurrenceRuleControllerTest {
         when(service.delete(RULE_ID)).thenReturn(false);
 
         // Act
-        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID).session(session()));
+        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID));
 
         // Assert
         result.andExpect(status().isNotFound())
@@ -239,10 +239,10 @@ class RecurrenceRuleControllerTest {
         RecurrenceRule rule = rule();
         when(service.findById(RULE_ID)).thenReturn(rule);
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(rule.getTransaction().getCompany()), any(HttpServletRequest.class));
+                .when(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
 
         // Act
-        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID).session(session()));
+        var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID));
 
         // Assert
         result.andExpect(status().isNotFound())
@@ -251,32 +251,16 @@ class RecurrenceRuleControllerTest {
     }
 
     @Test
-    void rejectsRequestsWithoutSessionBeforeCallingServices() throws Exception {
-        // Act
-        var result = mvc.perform(get("/api/recurrence-rules/company/{id}", COMPANY_ID));
-
-        // Assert
-        result.andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.mensagem").value("Entre para acessar o sistema"));
-        verifyNoInteractions(service, accessService);
-    }
-
-    @Test
     void rejectsNonNumericLimitBeforeCallingServices() throws Exception {
         // Act
         var result = mvc.perform(get("/api/recurrence-rules/company/{id}/next", COMPANY_ID)
-                .session(session()).param("limit", "abc"));
+                .param("limit", "abc"));
 
         // Assert
         result.andExpect(status().isBadRequest());
         verifyNoInteractions(service, accessService);
     }
 
-    private static MockHttpSession session() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("userId", 42L);
-        return session;
-    }
 
     private static Company company() {
         Company company = new Company();

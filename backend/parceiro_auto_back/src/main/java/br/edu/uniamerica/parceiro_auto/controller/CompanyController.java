@@ -9,7 +9,6 @@ import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.CompanyService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
-import jakarta.servlet.http.HttpServletRequest;
 
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,8 +40,8 @@ public class CompanyController {
     @PostMapping
     @Operation(summary = "Cadastrar empresa") // Define o resumo do endpoint, e o resumo do que faz. No caso Post de cadastrar empresa
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Criado com sucesso", useReturnTypeSchema = true)
-    public ResponseEntity<ApiResponse<CompanyResponseDTO>> create(@Valid @RequestBody CompanyRequestDTO dto, HttpServletRequest request) {
-        Company company = companyService.createCompany(dto, companyAccessService.currentUserId(request));
+    public ResponseEntity<ApiResponse<CompanyResponseDTO>> create(@Valid @RequestBody CompanyRequestDTO dto) {
+        Company company = companyService.createCompany(dto, companyAccessService.currentUserId());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ApiResponse<>("Empresa criada com sucesso!", CompanyMapper.toResponseDTO(company)));
@@ -61,8 +60,8 @@ public class CompanyController {
     // GET LOCALHOST:8080/api/companies/{id}
     @Operation(summary = "Buscar empresa por ID")
     @GetMapping("/{id:\\d+}")
-    public ResponseEntity<ApiResponse<CompanyResponseDTO>> findById(@PathVariable Long id, HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(id, request);
+    public ResponseEntity<ApiResponse<CompanyResponseDTO>> findById(@PathVariable Long id) {
+        Company company = companyAccessService.requireCompany(id);
 
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse<>("Empresa encontrada com sucesso!", CompanyMapper.toResponseDTO(company)));
@@ -73,8 +72,8 @@ public class CompanyController {
     // GET LOCALHOST:8080/api/companies?cnpj=99999999999999
     @GetMapping(params = "cnpj")
     @Operation(summary = "Buscar empresa por CNPJ")
-    public ResponseEntity<ApiResponse<CompanyResponseDTO>> findByCnpj(@RequestParam("cnpj") String cnpj, HttpServletRequest request) {
-        Company company = companyService.findByCnpjAndUser(cnpj, companyAccessService.currentUserId(request));
+    public ResponseEntity<ApiResponse<CompanyResponseDTO>> findByCnpj(@RequestParam("cnpj") String cnpj) {
+        Company company = companyService.findByCnpjAndUser(cnpj, companyAccessService.currentUserId());
 
         // Como o "findByCnpj" nao esta usando optional no repository, nao fazemos tratamento de retorno Optional com orElseThrow
         // Por isso o tratamento precisa ser manual
@@ -90,8 +89,8 @@ public class CompanyController {
     // GET LOCALHOST:8080/api/companies
     @GetMapping(params = "!cnpj")
     @Operation(summary = "Listar empresas")
-    public ResponseEntity<ApiResponse<List<CompanyResponseDTO>>> findAll(HttpServletRequest request) {
-        List<CompanyResponseDTO> companies = companyService.findAllByUser(companyAccessService.currentUserId(request)).stream()
+    public ResponseEntity<ApiResponse<List<CompanyResponseDTO>>> findAll() {
+        List<CompanyResponseDTO> companies = companyService.findAllByUser(companyAccessService.currentUserId()).stream()
                 .map(CompanyMapper::toResponseDTO)
                 .toList();
 
@@ -106,8 +105,8 @@ public class CompanyController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar empresa")
-    public ResponseEntity<ApiResponse<CompanyResponseDTO>> updateCompany(@PathVariable Long id, @Valid @RequestBody CompanyRequestDTO dto, HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(id, request);
+    public ResponseEntity<ApiResponse<CompanyResponseDTO>> updateCompany(@PathVariable Long id, @Valid @RequestBody CompanyRequestDTO dto) {
+        Company company = companyAccessService.requireCompany(id);
 
         Company updated = companyService.updateCompany(company, dto);
 
@@ -120,9 +119,9 @@ public class CompanyController {
     // DELETE localhost:8080/api/companies/{id}
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir empresa")
-    public ResponseEntity<String> deleteCompany(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<String> deleteCompany(@PathVariable Long id) {
         // O service verifica o ID e o handler converte recurso inexistente em 404.
-        companyAccessService.requireCompany(id, request);
+        companyAccessService.requireCompany(id);
         companyService.deleteCompany(id);
         return ResponseEntity.status(HttpStatus.OK).body("Empresa deletada com sucesso!");
     }

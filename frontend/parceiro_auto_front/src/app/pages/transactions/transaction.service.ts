@@ -6,11 +6,13 @@ import {
   Transaction,
   TransactionRequest,
 } from './transaction.model';
+import { environment } from '../../../environments/environment';
+
 
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/transactions';
+  private readonly apiUrl = `${environment.apiUrl}/transactions`;
 
   list(): Observable<Transaction[]> {
     return this.http.get<ApiResponse<Transaction[]>>(this.apiUrl).pipe(

@@ -2,58 +2,95 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
-describe('Autenticacao pelo backend', () => {
+describe('Autenticacao com JWT', () => {
   let service: AuthService;
   let http: HttpTestingController;
-  const base = 'http://localhost:8080/api/users';
+  const base = `${environment.apiUrl}/users`;
   const user = { id: 1, login: 'aluno@example.com', name: 'Aluno' };
+  const token = 'token-de-teste';
+  const TOKEN_KEY = 'parceiro-auto:token';
 
   beforeEach(() => {
+    localStorage.clear();
     localStorage.setItem('parceiro-auto:users:v1', 'senhas antigas');
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     service = TestBed.inject(AuthService);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => { http.verify(); localStorage.clear(); });
 
-  it('envia credenciais sem modificar a senha e remove o armazenamento antigo', () => {
+  it('login salva o token e o usuario, sem cookie de sessao', () => {
     expect(localStorage.getItem('parceiro-auto:users:v1')).toBeNull();
     service.login(' aluno@example.com ', ' senha ').subscribe();
     const request = http.expectOne(base + '/login');
     expect(request.request.body).toEqual({ login: user.login, password: ' senha ' });
-    expect(request.request.withCredentials).toBe(true);
-    request.flush({ dados: user });
+    expect(request.request.withCredentials).toBe(false);
+    request.flush({ mensagem: 'ok', dados: { token, user } });
+    expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
     expect(service.getCurrentUser()).toEqual(user);
-    expect(localStorage.getItem('parceiro-auto:logado:v1')).toBeNull();
+    expect(service.isLoggedIn()).toBe(true);
   });
 
-  it('cadastra no banco e encerra a sessao no servidor', () => {
+  it('cadastro tambem salva o token; logout apaga sem chamar o servidor', () => {
     service.register({ email: user.login, name: 'Aluno', password: '123456' }).subscribe();
     const request = http.expectOne(base);
     expect(request.request.body).toEqual({ login: user.login, name: 'Aluno', password: '123456' });
-    request.flush({ dados: user });
-    service.logout().subscribe();
-    const logout = http.expectOne(base + '/logout');
-    expect(logout.request.withCredentials).toBe(true);
-    logout.flush(null);
+    request.flush({ mensagem: 'ok', dados: { token, user } });
+    expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
+    service.logout();
+    http.expectNone(base + '/logout');
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(service.getCurrentUser()).toBeNull();
   });
 
-  it('consulta a sessao e rejeita uma sessao expirada', () => {
-    service.checkSession().subscribe(value => expect(value).toBe(true));
-    http.expectOne(base + '/me').flush({ dados: user });
-    service.checkSession().subscribe(value => expect(value).toBe(false));
-    http.expectOne(base + '/me').flush({}, { status: 401, statusText: 'Unauthorized' });
-    expect(service.getCurrentUser()).toBeNull();
+  it('rejeita resposta de login sem token', () => {
+    let message = '';
+    service.login(user.login, '123456').subscribe({ error: error => message = error.message });
+    http.expectOne(base + '/login').flush({ mensagem: 'ok', dados: user });
+    expect(message).toContain('token');
+    expect(service.isLoggedIn()).toBe(false);
+  });
+
+  it('sem token nao chama /me; com token busca o usuario (F5) e depois usa o que esta em memoria', () => {
+    let result: boolean | undefined;
+    service.checkSession().subscribe(value => result = value);
+    http.expectNone(base + '/me');
+    expect(result).toBe(false);
+
+    localStorage.setItem(TOKEN_KEY, token);
+    service.checkSession().subscribe(value => result = value);
+    http.expectOne(base + '/me').flush({ mensagem: 'ok', dados: user });
+    expect(result).toBe(true);
+    expect(service.getCurrentUser()).toEqual(user);
+
+    service.checkSession().subscribe(value => result = value);
+    http.expectNone(base + '/me');
+    expect(result).toBe(true);
+  });
+
+  it('token invalido no /me limpa a sessao', () => {
+    localStorage.setItem(TOKEN_KEY, token);
+    let result: boolean | undefined;
+    service.checkSession().subscribe(value => result = value);
+    http.expectOne(base + '/me').flush({ mensagem: 'Token invalido', dados: null }, { status: 401, statusText: 'Unauthorized' });
+    expect(result).toBe(false);
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
 
   it('mostra a mensagem de senha invalida devolvida pelo servidor', () => {
-    service.login(user.login, 'errada').subscribe({
-      next: () => { throw new Error('Login deveria falhar'); },
-      error: error => expect(error.message).toBe('Login ou senha invalidos!'),
-    });
-    http.expectOne(base + '/login').flush({ mensagem: 'Login ou senha invalidos!' }, { status: 401, statusText: 'Unauthorized' });
+    let message = '';
+    service.login(user.login, 'errada').subscribe({ error: error => message = error.message });
+    http.expectOne(base + '/login').flush({ mensagem: 'Login ou senha invalidos!', dados: null }, { status: 401, statusText: 'Unauthorized' });
+    expect(message).toBe('Login ou senha invalidos!');
     expect(service.getCurrentUser()).toBeNull();
+  });
+
+  it('avisa quando o servidor esta fora do ar', () => {
+    let message = '';
+    service.login(user.login, '123456').subscribe({ error: error => message = error.message });
+    http.expectOne(base + '/login').error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    expect(message).toBe('Servidor fora do ar. Tente novamente em instantes.');
   });
 });
