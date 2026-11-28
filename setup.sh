@@ -12,12 +12,12 @@ WEB_DIR="/var/www/parceiroauto"
 DB_NAME="parceiro_auto"
 DB_USER="${DB_USER:-parceiro}"
 
-if [ "$(id -u)" -ne 0 ]; then
+if [[ "$(id -u)" -ne 0 ]]; then
   echo "Rode com sudo: sudo bash setup.sh"; exit 1
 fi
 
 # Unica intervencao manual: a senha do banco (nao fica salva no codigo)
-if [ -z "${DB_PASSWORD:-}" ]; then
+if [[ -z "${DB_PASSWORD:-}" ]]; then
   read -rsp "Defina a senha do banco: " DB_PASSWORD; echo
 fi
 
@@ -25,7 +25,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 echo "==> 1/8 Swap (memoria extra para o build)"
-if [ ! -f /swapfile ]; then
+if [[ ! -f /swapfile ]]; then
   fallocate -l 2G /swapfile
   chmod 600 /swapfile
   mkswap /swapfile
