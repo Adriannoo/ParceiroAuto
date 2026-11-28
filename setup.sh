@@ -21,6 +21,10 @@ if [[ -z "${DB_PASSWORD:-}" ]]; then
   read -rsp "Defina a senha do banco: " DB_PASSWORD; echo
 fi
 
+# Garante HOME definido (o Maven Wrapper precisa dele; alguns ambientes, como o
+# user data da EC2, executam scripts sem essa variavel)
+export HOME="${HOME:-/root}"
+
 # Evita que o apt pare para fazer perguntas
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
