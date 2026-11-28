@@ -65,7 +65,7 @@ class PostgresPersistenceTest {
         assertThat(flyway.info().applied())
                 .filteredOn(migration -> migration.getVersion() != null)
                 .extracting(migration -> migration.getVersion().toString())
-                .containsExactly("1", "2");
+                .containsExactly("1", "2", "3");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }

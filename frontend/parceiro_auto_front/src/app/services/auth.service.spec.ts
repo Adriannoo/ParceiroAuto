@@ -93,4 +93,11 @@ describe('Autenticacao com JWT', () => {
     http.expectOne(base + '/login').error(new ProgressEvent('error'), { status: 0, statusText: '' });
     expect(message).toBe('Servidor fora do ar. Tente novamente em instantes.');
   });
+
+  it('avisa quando o login foi bloqueado por excesso de tentativas (429)', () => {
+    let message = '';
+    service.login(user.login, '123456').subscribe({ error: error => message = error.message });
+    http.expectOne(base + '/login').flush('<html>429</html>', { status: 429, statusText: 'Too Many Requests' });
+    expect(message).toBe('Muitas tentativas. Aguarde um minuto e tente novamente.');
+  });
 });

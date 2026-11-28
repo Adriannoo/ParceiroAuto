@@ -14,6 +14,7 @@ import {
 import { TransactionService } from '../../transactions/transaction.service';
 import { TransactionCategoryService } from '../../transactions/transaction-category.service';
 import { Transaction, TransactionCategory, paymentMethodLabel } from '../../transactions/transaction.model';
+import { sumMoney } from '../../../shared/money';
 
 @Component({
   selector: 'app-company-transactions',
@@ -40,18 +41,18 @@ export class CompanyTransactions implements OnInit {
   );
 
   income = computed(() =>
-    this.transactions()
+    sumMoney(this.transactions()
       .filter((m) => m.type === 'ENTRADA')
-      .reduce((sum, m) => sum + m.value, 0),
+      .map((m) => m.value)),
   );
 
   expenses = computed(() =>
-    this.transactions()
+    sumMoney(this.transactions()
       .filter((m) => m.type === 'SAIDA')
-      .reduce((sum, m) => sum + m.value, 0),
+      .map((m) => m.value)),
   );
 
-  balance = computed(() => this.income() - this.expenses());
+  balance = computed(() => sumMoney([this.income(), -this.expenses()]));
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));

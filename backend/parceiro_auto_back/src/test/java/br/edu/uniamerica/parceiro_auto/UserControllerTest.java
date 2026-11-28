@@ -39,51 +39,12 @@ class UserControllerTest {
     }
 
     @Test
-    void findsUserByIdWithoutExposingPassword() throws Exception {
-        // Arrange
-        when(service.findById(1L)).thenReturn(Optional.of(user()));
-
-        // Act
-        var result = mvc.perform(get("/api/users/1").header("Authorization", "Bearer " + TOKEN));
-
-        // Assert
-        result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.id").value(1))
-                .andExpect(jsonPath("$.dados.password").doesNotExist());
-    }
-
-    @Test
-    void returns404WhenUserIdDoesNotExist() throws Exception {
-        // Arrange
-        when(service.findById(1L)).thenReturn(Optional.empty());
-
-        // Act
-        var result = mvc.perform(get("/api/users/1").header("Authorization", "Bearer " + TOKEN));
-
-        // Assert
-        result.andExpect(status().isNotFound());
-    }
-
-    @Test
-    void findsUserByLogin() throws Exception {
-        // Arrange
-        when(service.findByLogin("aluno")).thenReturn(user());
-
-        // Act
-        var result = mvc.perform(get("/api/users").param("login", "aluno").header("Authorization", "Bearer " + TOKEN));
-
-        // Assert
-        result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.login").value("aluno"));
-        verify(service).findByLogin("aluno");
-    }
-
-    @Test
-    void returns404WhenLoginDoesNotExist() throws Exception {
-        // Act
-        var result = mvc.perform(get("/api/users").param("login", "ausente").header("Authorization", "Bearer " + TOKEN));
-
-        // Assert
-        result.andExpect(status().isNotFound());
-        verify(service).findByLogin("ausente");
+    void doesNotExposeUserLookupRoutes() throws Exception {
+        // Consultas de outros usuarios foram removidas: so o /me devolve dados de usuario.
+        mvc.perform(get("/api/users/1").header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/users").param("login", "aluno").header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test

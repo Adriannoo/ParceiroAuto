@@ -6,7 +6,6 @@ import br.edu.uniamerica.parceiro_auto.controller.dto.user.UserRequestDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.user.UserResponseDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.mapper.UserMapper;
 import br.edu.uniamerica.parceiro_auto.entity.User;
-import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.security.JwtService;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -75,34 +74,5 @@ public class UserController {
         var user = userService.findById(userId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessao expirada. Entre novamente."));
         return ResponseEntity.ok(new ApiResponse<>("Usuario autenticado", UserMapper.toResponseDTO(user)));
-    }
-
-    // Endpoint para buscar um usuario pelo id
-    // Queremos devolver 200 OK, que e o status generico para sucesso.
-    // GET localhost:8080/api/users/{id}
-    @GetMapping("/{id}")
-    @Operation(summary = "Buscar usuário por ID")
-    public ResponseEntity<ApiResponse<UserResponseDTO>> findById(@PathVariable Long id) {
-        User user = userService.findById(id)
-                .orElseThrow(
-                        () -> new ResourceNotFoundException("Usuario nao econtrado!")
-                );
-
-        return ResponseEntity.ok(new ApiResponse<>("Usuario encontrado com sucesso!", UserMapper.toResponseDTO(user)));
-    }
-
-    // Endpoint para buscar um usuario pelo login
-    // Queremos devolver 200 OK, que e o status generico para sucesso.
-    // GET localhost:8080/api/users?login={login}
-    @GetMapping
-    @Operation(summary = "Buscar usuário por login")
-    public ResponseEntity<ApiResponse<UserResponseDTO>> findByLogin(@RequestParam String login) {
-        User user = userService.findByLogin(login);
-
-        if(user == null) {
-            throw new ResourceNotFoundException("Usuario nao encontrado!");
-        }
-
-        return ResponseEntity.ok(new ApiResponse<>("Usuario encontrado com sucesso!", UserMapper.toResponseDTO(user)));
     }
 }

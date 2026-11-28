@@ -39,8 +39,8 @@ Todas as rotas abaixo comecam com `/api`. Valores entre chaves devem ser substit
 | Recurso | Metodo e caminho | Funcao |
 | --- | --- | --- |
 | Usuarios | `POST /users` | Cadastrar usuario |
-| Usuarios | `POST /users/login` | Conferir login e senha e retornar os dados do usuario |
-| Usuarios | `GET /users/{id}` ou `GET /users?login=...` | Buscar usuario |
+| Usuarios | `POST /users/login` | Conferir login e senha e retornar o token JWT e os dados do usuario |
+| Usuarios | `GET /users/me` | Dados do usuario dono do token |
 | Empresas | `POST /companies` | Cadastrar empresa |
 | Empresas | `GET /companies` | Listar empresas |
 | Empresas | `GET /companies/{id}` ou `GET /companies?cnpj=...` | Buscar empresa cadastrada |

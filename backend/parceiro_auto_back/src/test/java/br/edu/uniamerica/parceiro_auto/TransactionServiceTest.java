@@ -243,23 +243,19 @@ class TransactionServiceTest {
     void delegatesTransactionListsToRepository() {
         // Arrange
         List<Transaction> expected = List.of(transaction(TransactionType.ENTRADA, BigDecimal.TEN, account));
-        when(repository.findAllByOrderByDateDescIdDesc()).thenReturn(expected);
         when(repository.findAllByCompany_UserCompanies_User_IdOrderByDateDescIdDesc(42L)).thenReturn(expected);
         when(repository.findByBankAccountOrderByDateDescIdDesc(account)).thenReturn(expected);
         when(repository.findByCompanyOrderByDateDescIdDesc(company)).thenReturn(expected);
 
         // Act
-        List<Transaction> all = service.findAll();
         List<Transaction> byUser = service.findAllByUser(42L);
         List<Transaction> byAccount = service.findByBankAccount(account);
         List<Transaction> byCompany = service.findByCompany(company);
 
         // Assert
-        assertThat(all).containsExactlyElementsOf(expected);
         assertThat(byUser).containsExactlyElementsOf(expected);
         assertThat(byAccount).containsExactlyElementsOf(expected);
         assertThat(byCompany).containsExactlyElementsOf(expected);
-        verify(repository).findAllByOrderByDateDescIdDesc();
         verify(repository).findAllByCompany_UserCompanies_User_IdOrderByDateDescIdDesc(42L);
         verify(repository).findByBankAccountOrderByDateDescIdDesc(account);
         verify(repository).findByCompanyOrderByDateDescIdDesc(company);

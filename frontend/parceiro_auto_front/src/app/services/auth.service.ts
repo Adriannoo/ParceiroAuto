@@ -21,6 +21,7 @@ function readAuthResponse(response: ApiResponse<AuthResponse>): AuthResponse {
 /** Converte um erro HTTP numa mensagem para mostrar na tela. */
 export function apiErrorMessage(error: HttpErrorResponse): string {
   if (error.status === 0) return 'Servidor fora do ar. Tente novamente em instantes.';
+  if (error.status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.';
   const validation = error.status === 400 && error.error?.dados;
   if (validation) return Object.values(validation).join(' ');
   return error.error?.mensagem || 'Não foi possível acessar o servidor. Tente novamente.';

@@ -123,11 +123,6 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public List<Transaction> findAll() {
-        return transactionRepository.findAllByOrderByDateDescIdDesc();
-    }
-
-    @Transactional(readOnly = true)
     public List<Transaction> findAllByUser(Long userId) {
         return transactionRepository.findAllByCompany_UserCompanies_User_IdOrderByDateDescIdDesc(userId);
     }
