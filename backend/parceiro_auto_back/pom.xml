@@ -47,10 +47,10 @@
 		</dependencies>
 	</dependencyManagement>
 	<dependencies>
-		<!-- Somente hash de senhas; nao adiciona filtros de autenticacao HTTP. -->
+		<!-- Spring Security: filtros de autenticacao HTTP (JWT), CORS e hash de senhas. -->
 		<dependency>
-			<groupId>org.springframework.security</groupId>
-			<artifactId>spring-security-crypto</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
 		<!-- Permite declarar clientes HTTP por interface com @FeignClient. -->
 		<dependency>
@@ -87,6 +87,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
         <dependency>

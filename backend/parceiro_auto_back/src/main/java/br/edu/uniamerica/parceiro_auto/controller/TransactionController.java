@@ -12,7 +12,6 @@ import br.edu.uniamerica.parceiro_auto.service.RecurrenceRuleService;
 import br.edu.uniamerica.parceiro_auto.service.TransactionApplicationService;
 import br.edu.uniamerica.parceiro_auto.service.TransactionService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
-import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -57,10 +56,10 @@ public class TransactionController {
     // Queremos devolver 200 OK, que e o status generico para sucesso
     @GetMapping
     @Operation(summary = "Listar movimentações")
-    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findAll(HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findAll() {
         // Converte cada movimentacao em DTO e inclui sua regra de recorrencia, quando houver.
         List<TransactionResponseDTO> transacoes = transactionApplicationService.toResponseDTOs(
-                transactionService.findAllByUser(companyAccessService.currentUserId(request)));
+                transactionService.findAllByUser(companyAccessService.currentUserId()));
 
         return ResponseEntity.ok(new ApiResponse<>("Transacoes listadas com sucesso!", transacoes));
     }
@@ -70,9 +69,9 @@ public class TransactionController {
     // Queremos devolver 200 OK, que e o status generico para sucesso
     @GetMapping("/{id}")
     @Operation(summary = "Buscar movimentação por ID")
-    public ResponseEntity<ApiResponse<TransactionResponseDTO>> findById(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<TransactionResponseDTO>> findById(@PathVariable Long id) {
         Transaction transaction = transactionService.findById(id);
-        companyAccessService.requireAccess(transaction.getCompany(), request);
+        companyAccessService.requireAccess(transaction.getCompany());
 
         return ResponseEntity.ok(new ApiResponse<>("Transacao encontrada com sucesso!", TransactionMapper.toResponseDTO(transaction, recurrenceRuleService.findByTransaction(transaction))));
     }
@@ -84,8 +83,8 @@ public class TransactionController {
     @PostMapping
     @Operation(summary = "Criar movimentação")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Criado com sucesso", useReturnTypeSchema = true)
-    public ResponseEntity<ApiResponse<TransactionResponseDTO>> create(@Validated(TransactionRequestDTO.Create.class) @RequestBody TransactionRequestDTO dto, HttpServletRequest request) {
-        companyAccessService.requireAccess(dto.companyId(), request);
+    public ResponseEntity<ApiResponse<TransactionResponseDTO>> create(@Validated(TransactionRequestDTO.Create.class) @RequestBody TransactionRequestDTO dto) {
+        companyAccessService.requireAccess(dto.companyId());
         // O service salva movimentacao, saldo e recorrencia como uma unica operacao.
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ApiResponse<>("Transacao criada com sucesso!", transactionApplicationService.create(dto)));
@@ -96,9 +95,9 @@ public class TransactionController {
     // Queremos devolver 200 OK com a lista de movimentacoes
     @GetMapping("/bank-account/{bankAccountId}")
     @Operation(summary = "Listar movimentações de uma conta")
-    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findByBankAccount(@PathVariable Long bankAccountId, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findByBankAccount(@PathVariable Long bankAccountId) {
         BankAccount bankAccount = bankAccountService.findById(bankAccountId);
-        companyAccessService.requireAccess(bankAccount.getCompany(), request);
+        companyAccessService.requireAccess(bankAccount.getCompany());
 
         List<TransactionResponseDTO> transacoes = transactionApplicationService.toResponseDTOs(transactionService.findByBankAccount(bankAccount));
 
@@ -110,8 +109,8 @@ public class TransactionController {
     // Queremos devolver 200 OK com a lista de movimentacoes
     @GetMapping("/company/{companyId}")
     @Operation(summary = "Listar movimentações de uma empresa")
-    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findByCompany(@PathVariable Long companyId, HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+    public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findByCompany(@PathVariable Long companyId) {
+        Company company = companyAccessService.requireCompany(companyId);
 
         List<TransactionResponseDTO> transacoes = transactionApplicationService.toResponseDTOs(transactionService.findByCompany(company));
 
@@ -127,9 +126,8 @@ public class TransactionController {
     public ResponseEntity<ApiResponse<List<TransactionResponseDTO>>> findLastByCompany(
             @PathVariable Long companyId,
             @Parameter(description = "Quantidade de movimentacoes, entre 1 e 100", schema = @Schema(minimum = "1", maximum = "100"))
-            @RequestParam int limit,
-            HttpServletRequest request) {
-        Company company = companyAccessService.requireCompany(companyId, request);
+            @RequestParam int limit) {
+        Company company = companyAccessService.requireCompany(companyId);
 
         List<TransactionResponseDTO> transacoes = transactionApplicationService.toResponseDTOs(transactionService.findLastByCompany(company, limit));
 
@@ -142,8 +140,8 @@ public class TransactionController {
     // @Valid verifica as regras comuns do DTO; a empresa original da movimentacao e mantida.
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar movimentação")
-    public ResponseEntity<ApiResponse<TransactionResponseDTO>> update(@PathVariable Long id, @Valid @RequestBody TransactionRequestDTO dto, HttpServletRequest request) {
-        companyAccessService.requireAccess(transactionService.findById(id).getCompany(), request);
+    public ResponseEntity<ApiResponse<TransactionResponseDTO>> update(@PathVariable Long id, @Valid @RequestBody TransactionRequestDTO dto) {
+        companyAccessService.requireAccess(transactionService.findById(id).getCompany());
         // Uma falha na recorrencia tambem desfaz a atualizacao da movimentacao e do saldo.
         return ResponseEntity.ok(new ApiResponse<>("Transacao atualizada com sucesso!", transactionApplicationService.update(id, dto)));
     }
@@ -154,8 +152,8 @@ public class TransactionController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir movimentação")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Excluído com sucesso, sem corpo de resposta", content = @io.swagger.v3.oas.annotations.media.Content)
-    public ResponseEntity<Void> delete(@PathVariable Long id, HttpServletRequest request) {
-        companyAccessService.requireAccess(transactionService.findById(id).getCompany(), request);
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        companyAccessService.requireAccess(transactionService.findById(id).getCompany());
         // O service remove a regra, reverte o saldo e exclui a movimentacao juntos.
         transactionApplicationService.delete(id);
         return ResponseEntity.noContent().build();

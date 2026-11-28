@@ -7,12 +7,11 @@ import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.service.BankAccountService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // O Spring carrega as rotas e validacoes; os services sao mocks.
 @WebMvcTest(BankAccountController.class)
+@AutoConfigureMockMvc(addFilters = false) // seguranca coberta em UserAuthenticationTest
 class BankAccountControllerTest {
     private static final String BASE = "/api/bank-accounts/company/7";
     private static final String JSON = """
@@ -39,11 +39,11 @@ class BankAccountControllerTest {
     void createsAccountForAuthorizedCompany() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.createBankAccount(company, "Banco", "1234", "12345", "Corrente", false)).thenReturn(account(company));
 
         // Act
-        var result = mvc.perform(post(BASE).session(session()).contentType(MediaType.APPLICATION_JSON).content(JSON));
+        var result = mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(JSON));
 
         // Assert
         result.andExpect(status().isCreated()).andExpect(jsonPath("$.dados.companyId").value(7))
@@ -55,11 +55,11 @@ class BankAccountControllerTest {
     void listsCompanyAccounts() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findByCompany(company)).thenReturn(List.of(account(company)));
 
         // Act
-        var result = mvc.perform(get(BASE).session(session()));
+        var result = mvc.perform(get(BASE));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.length()").value(1))
@@ -72,11 +72,11 @@ class BankAccountControllerTest {
         Company company = company(7L);
         BankAccount account = account(company);
         account.setDefaultAccount(true);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findDefaultByCompany(company)).thenReturn(account);
 
         // Act
-        var result = mvc.perform(get(BASE + "/default").session(session()));
+        var result = mvc.perform(get(BASE + "/default"));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.defaultAccount").value(true));
@@ -85,10 +85,10 @@ class BankAccountControllerTest {
     @Test
     void returns404WhenCompanyHasNoDefaultAccount() throws Exception {
         // Arrange
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company(7L));
+        when(access.requireCompany(eq(7L))).thenReturn(company(7L));
 
         // Act
-        var result = mvc.perform(get(BASE + "/default").session(session()));
+        var result = mvc.perform(get(BASE + "/default"));
 
         // Assert
         result.andExpect(status().isNotFound()).andExpect(jsonPath("$.mensagem").value("Nenhuma conta padrao encontrada!"));
@@ -98,11 +98,11 @@ class BankAccountControllerTest {
     void findsAccountBelongingToCompany() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account(company));
 
         // Act
-        var result = mvc.perform(get(BASE + "/accounts/1").session(session()));
+        var result = mvc.perform(get(BASE + "/accounts/1"));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.id").value(1));
@@ -111,11 +111,11 @@ class BankAccountControllerTest {
     @Test
     void rejectsAccountBelongingToDifferentCompany() throws Exception {
         // Arrange
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company(7L));
+        when(access.requireCompany(eq(7L))).thenReturn(company(7L));
         when(service.findById(1L)).thenReturn(account(company(99L)));
 
         // Act
-        var result = mvc.perform(get(BASE + "/accounts/1").session(session()));
+        var result = mvc.perform(get(BASE + "/accounts/1"));
 
         // Assert
         result.andExpect(status().isBadRequest())
@@ -128,12 +128,12 @@ class BankAccountControllerTest {
         Company company = company(7L);
         BankAccount account = account(company);
         account.setDefaultAccount(true);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
         when(service.defineDefaultAccount(company, account)).thenReturn(account);
 
         // Act
-        var result = mvc.perform(patch(BASE + "/accounts/1/default").session(session()));
+        var result = mvc.perform(patch(BASE + "/accounts/1/default"));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.defaultAccount").value(true));
@@ -145,12 +145,12 @@ class BankAccountControllerTest {
         // Arrange
         Company company = company(7L);
         BankAccount account = account(company);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
         when(service.updateBankAccount(company, account, "Banco", "1234", "12345", "Corrente", false)).thenReturn(account);
 
         // Act
-        var result = mvc.perform(put(BASE + "/accounts/1").session(session()).contentType(MediaType.APPLICATION_JSON).content(JSON));
+        var result = mvc.perform(put(BASE + "/accounts/1").contentType(MediaType.APPLICATION_JSON).content(JSON));
 
         // Assert
         result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.id").value(1));
@@ -162,11 +162,11 @@ class BankAccountControllerTest {
         // Arrange
         Company company = company(7L);
         BankAccount account = account(company);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
 
         // Act
-        var result = mvc.perform(delete(BASE + "/accounts/1").session(session()));
+        var result = mvc.perform(delete(BASE + "/accounts/1"));
 
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
@@ -176,7 +176,7 @@ class BankAccountControllerTest {
     @Test
     void rejectsInvalidDtoBeforeCallingServices() throws Exception {
         // Act
-        var result = mvc.perform(post(BASE).session(session()).contentType(MediaType.APPLICATION_JSON)
+        var result = mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"defaultAccount\":false}"));
 
         // Assert
@@ -189,12 +189,12 @@ class BankAccountControllerTest {
     void returns409WhenAccountAlreadyExists() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class))).thenReturn(company);
+        when(access.requireCompany(eq(7L))).thenReturn(company);
         when(service.createBankAccount(company, "Banco", "1234", "12345", "Corrente", false))
                 .thenThrow(new BusinessRuleException("Conta duplicada"));
 
         // Act
-        var result = mvc.perform(post(BASE).session(session()).contentType(MediaType.APPLICATION_JSON).content(JSON));
+        var result = mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(JSON));
 
         // Assert
         result.andExpect(status().isConflict()).andExpect(jsonPath("$.mensagem").value("Conta duplicada"));
@@ -203,11 +203,11 @@ class BankAccountControllerTest {
     @Test
     void rejectsCompanyWithoutAccessBeforeConsultingAccounts() throws Exception {
         // Arrange
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class)))
+        when(access.requireCompany(eq(7L)))
                 .thenThrow(new ResourceNotFoundException("Empresa nao encontrada"));
 
         // Act
-        var result = mvc.perform(get(BASE).session(session()));
+        var result = mvc.perform(get(BASE));
 
         // Assert
         result.andExpect(status().isNotFound());
@@ -215,23 +215,13 @@ class BankAccountControllerTest {
     }
 
     @Test
-    void requiresSessionBeforeConsultingServices() throws Exception {
-        // Act
-        var result = mvc.perform(get(BASE));
-
-        // Assert
-        result.andExpect(status().isUnauthorized());
-        verifyNoInteractions(service, access);
-    }
-
-    @Test
     void hidesInternalDetailsWhenAnUnexpectedFailureOccurs() throws Exception {
         // Arrange: uma falha interna nao deve aparecer no JSON devolvido ao cliente.
-        when(access.requireCompany(eq(7L), any(HttpServletRequest.class)))
+        when(access.requireCompany(eq(7L)))
                 .thenThrow(new IllegalStateException("Detalhe interno confidencial"));
 
         // Act
-        var result = mvc.perform(get(BASE).session(session()));
+        var result = mvc.perform(get(BASE));
 
         // Assert
         result.andExpect(status().isInternalServerError())
@@ -240,11 +230,6 @@ class BankAccountControllerTest {
         verifyNoInteractions(service);
     }
 
-    private static MockHttpSession session() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("userId", 42L);
-        return session;
-    }
 
     private static Company company(Long id) {
         Company company = new Company();
