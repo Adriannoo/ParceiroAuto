@@ -20,7 +20,8 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_DB: parceiro_auto_test
-          POSTGRES_PASSWORD: postgres
+          # Container descartavel, so acessivel pelo job: dispensa senha no arquivo
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready
@@ -38,8 +39,6 @@ jobs:
 
       # Mesmo comando do setup.sh: todos os testes, inclusive o de PostgreSQL real
       - name: Testes e build
-        env:
-          TEST_POSTGRES_PASSWORD: postgres
         run: >
           ./mvnw -B verify
           -Dtest.postgres.url=jdbc:postgresql://localhost:5432/parceiro_auto_test
@@ -64,7 +63,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Testes
-        run: npx ng test --watch=false
+        run: npm test -- --watch=false
 
       - name: Build de producao
         run: npm run build
