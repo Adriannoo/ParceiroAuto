@@ -91,7 +91,7 @@ if (( NODE_MAIOR >= 25 )); then
   export NODE_OPTIONS="--no-experimental-webstorage"
 fi
 npm ci --ignore-scripts --no-audit --no-fund
-if ! NG_CLI_ANALYTICS=false npx ng test --watch=false; then
+if ! NG_CLI_ANALYTICS=false npm test -- --watch=false; then
   echo "ERRO: testes do frontend falharam. Nada foi publicado; a versao atual continua no ar." >&2
   exit 1
 fi
