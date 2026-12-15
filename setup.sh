@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Provisiona o ParceiroAuto numa EC2 Ubuntu:
 # Java 21, PostgreSQL, Nginx, Node, backend via systemd e frontend via Nginx.
+# Roda os testes do back e do front ANTES de publicar: se algum falhar, o script
+# para e a versao que esta no ar continua rodando.
 # Uso: sudo bash setup.sh
 set -euo pipefail   # para o script no primeiro erro
 
@@ -10,6 +12,7 @@ APP_DIR="/opt/parceiroauto"
 SRC_DIR="$APP_DIR/src"
 WEB_DIR="/var/www/parceiroauto"
 DB_NAME="parceiro_auto"
+DB_TEST_NAME="parceiro_auto_test"   # banco separado, so para os testes de deploy
 DB_USER="${DB_USER:-parceiro}"
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -28,7 +31,7 @@ export HOME="${HOME:-/root}"
 # Evita que o apt pare para fazer perguntas
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
-echo "==> 1/8 Swap (memoria extra para o build)"
+echo "==> 1/9 Swap (memoria extra para o build)"
 if [[ ! -f /swapfile ]]; then
   fallocate -l 2G /swapfile
   chmod 600 /swapfile
@@ -37,37 +40,74 @@ if [[ ! -f /swapfile ]]; then
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
-echo "==> 2/8 Pacotes (espera ate 5 min se o apt estiver ocupado)"
+echo "==> 2/9 Pacotes (espera ate 5 min se o apt estiver ocupado)"
 apt-get -o DPkg::Lock::Timeout=300 update -y
 apt-get -o DPkg::Lock::Timeout=300 install -y git openjdk-21-jdk-headless postgresql nginx nodejs npm openssl
 systemctl disable --now apache2 2>/dev/null || true
 
-echo "==> 3/8 Banco de dados (usuario e banco, se nao existirem)"
+echo "==> 3/9 Banco de dados (usuario, banco da aplicacao e banco de teste)"
 cd /tmp
-sudo -u postgres psql -v ON_ERROR_STOP=1 -v usr="$DB_USER" -v pw="$DB_PASSWORD" -v db="$DB_NAME" <<'SQL'
+sudo -u postgres psql -v ON_ERROR_STOP=1 -v usr="$DB_USER" -v pw="$DB_PASSWORD" -v db="$DB_NAME" -v dbt="$DB_TEST_NAME" <<'SQL'
 SELECT format('CREATE ROLE %I LOGIN', :'usr')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'usr') \gexec
 ALTER ROLE :"usr" WITH PASSWORD :'pw';
 SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'usr')
  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \gexec
+-- O banco de teste e recriado a cada deploy: os testes nunca tocam os dados reais
+SELECT format('DROP DATABASE IF EXISTS %I', :'dbt') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', :'dbt', :'usr') \gexec
 SQL
 
-echo "==> 4/8 Codigo-fonte"
+echo "==> 4/9 Codigo-fonte"
 mkdir -p "$APP_DIR"
 if [[ -d "$SRC_DIR/.git" ]]; then
-  git -C "$SRC_DIR" pull --ff-only
+  git -C "$SRC_DIR" fetch origin "$BRANCH"
+  git -C "$SRC_DIR" checkout "$BRANCH"
+  git -C "$SRC_DIR" pull --ff-only origin "$BRANCH"
 else
   git clone --branch "$BRANCH" "$REPO_URL" "$SRC_DIR"
 fi
 
-echo "==> 5/8 Build do backend"
+echo "==> 5/9 Testes e build do backend"
 cd "$SRC_DIR/backend/parceiro_auto_back"
 chmod +x mvnw
-./mvnw -q -B clean package -DskipTests
-cp target/*-SNAPSHOT.jar "$APP_DIR/app.jar"
+# verify = compila, roda TODOS os testes (inclusive o de PostgreSQL real) e so entao gera o jar.
+# A senha vai por variavel de ambiente, nunca na linha de comando (que aparece no "ps").
+if ! TEST_POSTGRES_PASSWORD="$DB_PASSWORD" ./mvnw -q -B clean verify \
+      -Dtest.postgres.url="jdbc:postgresql://localhost:5432/$DB_TEST_NAME" \
+      -Dtest.postgres.user="$DB_USER"; then
+  echo "ERRO: testes do backend falharam. Nada foi publicado; a versao atual continua no ar." >&2
+  echo "Relatorios: $SRC_DIR/backend/parceiro_auto_back/target/surefire-reports" >&2
+  exit 1
+fi
 
-echo "==> 6/8 Variaveis de ambiente e servico systemd"
-JWT_SECRET="$(openssl rand -base64 48)"
+echo "==> 6/9 Testes e build do frontend"
+cd "$SRC_DIR/frontend/parceiro_auto_front"
+NODE_VERSAO="$(node -p 'process.versions.node' 2>/dev/null || echo 0)"
+NODE_MAIOR="${NODE_VERSAO%%.*}"
+if (( NODE_MAIOR < 20 )); then
+  echo "ERRO: Angular 21 precisa de Node 20.19+ (encontrado: $NODE_VERSAO)." >&2
+  echo "Instale o Node 24 LTS (ex.: NodeSource) e rode o script de novo." >&2
+  exit 1
+fi
+if (( NODE_MAIOR >= 25 )); then
+  # Node 25+ tem localStorage nativo, que esconde o do jsdom nos testes
+  export NODE_OPTIONS="--no-experimental-webstorage"
+fi
+npm ci --ignore-scripts --no-audit --no-fund
+if ! NG_CLI_ANALYTICS=false npm test -- --watch=false; then
+  echo "ERRO: testes do frontend falharam. Nada foi publicado; a versao atual continua no ar." >&2
+  exit 1
+fi
+NG_CLI_ANALYTICS=false npm run build
+
+echo "==> 7/9 Publicacao do backend (variaveis de ambiente e servico systemd)"
+cp "$SRC_DIR"/backend/parceiro_auto_back/target/*-SNAPSHOT.jar "$APP_DIR/app.jar"
+# Reaproveita o segredo do JWT entre deploys: gerar outro derrubaria todas as sessoes
+JWT_SECRET="$(grep -s '^JWT_SECRET=' /etc/parceiroauto.env | cut -d= -f2- || true)"
+if [[ -z "$JWT_SECRET" ]]; then
+  JWT_SECRET="$(openssl rand -base64 48)"
+fi
 cat > /etc/parceiroauto.env <<EOF
 DB_URL=jdbc:postgresql://localhost:5432/$DB_NAME
 DB_USER=$DB_USER
@@ -96,15 +136,12 @@ systemctl daemon-reload
 systemctl enable parceiroauto
 systemctl restart parceiroauto
 
-echo "==> 7/8 Build do frontend"
-cd "$SRC_DIR/frontend/parceiro_auto_front"
-npm ci --ignore-scripts --no-audit --no-fund
-NG_CLI_ANALYTICS=false npm run build
+echo "==> 8/9 Publicacao do frontend"
 mkdir -p "$WEB_DIR"
 rm -rf "${WEB_DIR:?}"/*
-cp -r dist/parceiro_auto_front/browser/. "$WEB_DIR/"
+cp -r "$SRC_DIR"/frontend/parceiro_auto_front/dist/parceiro_auto_front/browser/. "$WEB_DIR/"
 
-echo "==> 8/8 Nginx (Angular + proxy da /api + fallback SPA + limite de login)"
+echo "==> 9/9 Nginx (Angular + proxy da /api + fallback SPA + limite de login)"
 cat > /etc/nginx/sites-available/parceiroauto <<'EOF'
 # Limita tentativas de login por IP (protege contra forca bruta): 10 por minuto.
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
@@ -141,5 +178,6 @@ systemctl enable nginx
 systemctl restart nginx
 
 IP="$(curl -s --max-time 3 https://checkip.amazonaws.com || echo IP_DA_EC2)"
-echo "Pronto: https://$IP"
+# A aplicacao ainda nao tem certificado: o acesso e pela porta 80, sem HTTPS
+echo "Pronto: abra o endereco $IP no navegador (porta 80)"
 echo "Logs do backend: journalctl -u parceiroauto -f"

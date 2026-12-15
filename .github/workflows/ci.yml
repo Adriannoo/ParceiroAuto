@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Java 21 + PostgreSQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/parceiro_auto_back
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: parceiro_auto_test
+          # Container descartavel, so acessivel pelo job: dispensa senha no arquivo
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Mesmo comando do setup.sh: todos os testes, inclusive o de PostgreSQL real
+      - name: Testes e build
+        run: >
+          ./mvnw -B verify
+          -Dtest.postgres.url=jdbc:postgresql://localhost:5432/parceiro_auto_test
+          -Dtest.postgres.user=postgres
+
+  frontend:
+    name: Frontend (Angular 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/parceiro_auto_front
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/parceiro_auto_front/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Testes
+        run: npm test -- --watch=false
+
+      - name: Build de producao
+        run: npm run build
+
+  deploy-script:
+    name: Script de deploy (shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Analisar setup.sh
+        run: shellcheck --severity=warning setup.sh
