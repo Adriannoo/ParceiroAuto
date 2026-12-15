@@ -1,5 +1,7 @@
 # ParceiroAuto
 
+[![CI](https://github.com/Adriannoo/ParceiroAuto/actions/workflows/ci.yml/badge.svg)](https://github.com/Adriannoo/ParceiroAuto/actions/workflows/ci.yml)
+
 Projeto Integrador do semestre de Engenharia de Software: um sistema contábil com cadastro de empresas, usuários, contas bancárias, categorias e movimentações financeiras, incluindo regras de recorrência. A aplicação roda em produção na AWS (EC2), com deploy automatizado por script.
 
 ## Tecnologias
@@ -18,7 +20,7 @@ Projeto Integrador do semestre de Engenharia de Software: um sistema contábil c
 
 No back, `controller` recebe as requisições, `service` concentra as regras de negócio, `repository` acessa o banco e `entity` representa os dados persistidos. Os DTOs definem os dados de entrada e saída, e os mappers convertem entidades em DTOs de resposta.
 
-Os DTOs estão separados por assunto: `user`, `company`, `bankaccount`, `transaction`, `category` e `recurrence`. Veja o [resumo da arquitetura](docs/arquitetura-backend.md).
+Os DTOs estão separados por assunto: `user`, `company`, `bankaccount`, `transaction`, `category` e `recurrence`. Veja a [arquitetura com diagramas](docs/arquitetura.md) (implantação, camadas, modelo de dados, JWT e caminho até a produção) e o [resumo do backend](docs/arquitetura-backend.md).
 
 ## Como executar
 
@@ -35,7 +37,7 @@ Sao duas migrations SQL: V1 cria a estrutura, e V2 cria o login do Gustavo e tod
 
 Esse histórico foi reiniciado para uso em banco vazio. Quem já executou as migrations antigas precisa recriar o banco de desenvolvimento antes de iniciar. Novas empresas continuam recebendo categorias padrão pelo service.
 
-**Front:** com Node.js e npm compatíveis com Angular 21, execute na pasta `frontend/parceiro_auto_front`:
+**Front:** com Node.js 20.19+, 22 ou 24 (versões suportadas pelo Angular 21) e npm, execute na pasta `frontend/parceiro_auto_front`:
 
 ```sh
 npm install
@@ -91,18 +93,21 @@ O script pede apenas a senha do banco e faz o resto:
 
 1. cria 2 GB de swap para o build não esgotar a memória;
 2. instala Java 21, PostgreSQL, Nginx, Node.js, npm e Git;
-3. cria o usuário e o banco `parceiro_auto`;
+3. cria o usuário, o banco `parceiro_auto` e o banco `parceiro_auto_test`, recriado a cada execução só para os testes;
 4. clona o repositório em `/opt/parceiroauto/src`;
-5. gera o `.jar` do backend;
-6. grava as variáveis em `/etc/parceiroauto.env` (permissão 600) e registra o serviço `parceiroauto` no systemd;
-7. gera o build do Angular e publica em `/var/www/parceiroauto`;
-8. configura o Nginx com proxy para `/api`, fallback de rotas SPA e limite de 10 tentativas de login por minuto por IP (acima disso, responde `429`).
+5. roda **todos os testes do backend** (`mvnw verify`, inclusive os de PostgreSQL real, no banco de teste) e só então gera o `.jar`;
+6. confere a versão do Node, roda **os testes do frontend** e gera o build do Angular;
+7. grava as variáveis em `/etc/parceiroauto.env` (permissão 600), publica o `.jar` e registra o serviço `parceiroauto` no systemd;
+8. publica o build do Angular em `/var/www/parceiroauto`;
+9. configura o Nginx com proxy para `/api`, fallback de rotas SPA e limite de 10 tentativas de login por minuto por IP (acima disso, responde `429`).
+
+Se qualquer teste falhar, o script para antes do passo 7: nada é publicado e a versão que já está no ar continua rodando.
 
 Ao final, ele mostra o endereço. Acesse digitando `http://IP_DA_EC2` (com `http://`, pois a porta 443 não é usada).
 
 ### 3. Atualizar a aplicação
 
-Depois de novos commits na `main`, execute o mesmo script de novo: `sudo bash setup.sh`. Ele baixa o código atualizado, refaz os builds e reinicia os serviços, sem recriar o que já existe. Uma nova chave JWT é gerada, então os usuários precisam entrar novamente.
+Depois de novos commits na `main`, execute o mesmo script de novo: `sudo bash setup.sh`. Ele baixa o código atualizado da branch `BRANCH` (padrão `main`), roda os testes, refaz os builds e reinicia os serviços, sem recriar o que já existe. A chave JWT é reaproveitada, então quem está logado continua logado.
 
 ### 4. Logs e diagnóstico
 
