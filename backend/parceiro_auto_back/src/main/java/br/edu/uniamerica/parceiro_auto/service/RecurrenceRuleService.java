@@ -52,7 +52,11 @@ public class RecurrenceRuleService {
         rule.setFrequency(frequency);
         rule.setStartDate(transaction.getDate());
         rule.setEndDate(endDate);
-        rule.setLastExecution(transaction.getDate());
+        // So uma regra nova comeca o cursor na data da movimentacao; editar a movimentacao
+        // nao pode voltar o cursor, senao o job tentaria gerar de novo o que ja gerou.
+        if (rule.getLastExecution() == null) {
+            rule.setLastExecution(transaction.getDate());
+        }
 
         recurrenceRuleRepository.save(rule);
         log.info("Recorrencia salva para movimentacao id:({})", transaction.getId());
@@ -148,21 +152,7 @@ public class RecurrenceRuleService {
     }
 
     private LocalDate nextDate(RecurrenceRule rule, LocalDate today) {
-        LocalDate next = rule.getStartDate();
-
-        while (next.isBefore(today)) {
-            next = switch (rule.getFrequency()) {
-                case DAILY -> next.plusDays(1);
-                case WEEKLY -> next.plusWeeks(1);
-                case MONTHLY -> next.plusMonths(1);
-                case YEARLY -> next.plusYears(1);
-            };
-        }
-
-        if (rule.getEndDate() != null && next.isAfter(rule.getEndDate())) {
-            return null;
-        }
-
-        return next;
+        return RecurrenceSchedule.firstOnOrAfter(
+                rule.getStartDate(), rule.getFrequency(), rule.getEndDate(), today);
     }
 }

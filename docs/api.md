@@ -63,6 +63,8 @@ Todas as rotas abaixo comecam com `/api`. Valores entre chaves devem ser substit
 | Recorrencias | `GET /recurrence-rules/company/{companyId}` | Listar regras com proxima data disponivel |
 | Recorrencias | `GET /recurrence-rules/company/{companyId}/next?limit=3` | Listar proximas recorrencias; limite padrao 3 |
 | Recorrencias | `PUT /recurrence-rules/{id}` / `DELETE /recurrence-rules/{id}` | Editar ou encerrar regra |
+| Previsao | `GET /cash-forecast/company/{companyId}?days=90` | Saldo previsto por conta, dia a dia, com o primeiro dia negativo; `days` de 1 a 365 |
+| Previsao | `GET /cash-forecast/company/{companyId}/generated?days=7` | Ultimos lancamentos criados pela recorrencia (ate 5) |
 
 ## Exemplo de movimentacao
 
@@ -84,7 +86,7 @@ Antes de testar, cadastre uma empresa, uma conta e uma categoria compativel com 
 - Conta e categoria devem pertencer a empresa. O tipo aceita `ENTRADA` ou `SAIDA`; o metodo aceita `PIX`, `CARTAO` ou `DINHEIRO`.
 - O valor deve ser positivo, com ate duas casas decimais, e a descricao nao pode estar vazia.
 - `date` usa `AAAA-MM-DD`. Se omitida, assume a data atual na criacao e preserva a original na atualizacao.
-- Para recorrencia, envie `recurrenceFrequency`: `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`. `recurrenceEndDate` e opcional, exige frequencia e nao pode anteceder a data da movimentacao.
+- Para recorrencia, envie `recurrenceFrequency`: `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`. `recurrenceEndDate` e opcional, exige frequencia e nao pode anteceder a data da movimentacao. Um job diario (02:00, horario de Sao Paulo) gera os lancamentos das ocorrencias vencidas, sem duplicar.
 - Na atualizacao, omitir a frequencia remove a regra de recorrencia existente. As consultas de recorrencia calculam as proximas datas; esse fluxo nao cria novos lancamentos automaticamente.
 
 O `TransactionApplicationService` coordena movimentacao, saldo e recorrencia em uma unica transacao: se uma etapa falhar, todas sao desfeitas. Inativar uma categoria preserva seu registro; encerrar uma recorrencia preserva a movimentacao original.
