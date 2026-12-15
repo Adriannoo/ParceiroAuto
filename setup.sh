@@ -173,6 +173,7 @@ nginx -t
 systemctl enable nginx
 systemctl restart nginx
 
-IP="$(curl -s --max-time 3 http://checkip.amazonaws.com || echo IP_DA_EC2)"
-echo "Pronto: http://$IP"
+IP="$(curl -s --max-time 3 https://checkip.amazonaws.com || echo IP_DA_EC2)"
+# A aplicacao ainda nao tem certificado: o acesso e pela porta 80, sem HTTPS
+echo "Pronto: abra o endereco $IP no navegador (porta 80)"
 echo "Logs do backend: journalctl -u parceiroauto -f"
