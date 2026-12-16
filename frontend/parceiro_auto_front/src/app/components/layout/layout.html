@@ -1,91 +1,90 @@
-﻿<div class="app-shell">
-  <nav class="sidebar">
-    <div class="logo">
-      <img src="assets/parceiro-auto-logo-horizontal.svg" alt="Logo da empresa" />
-    </div>
+<header class="top wrap">
+  <a class="brand" routerLink="/dashboard" aria-label="Parceiro Auto, visão geral">
+    <app-logo />
+  </a>
 
-    <div class="menu">
-      @if (companies().length > 0) {
-        <div class="current-company">
-          <label for="currentCompany">Empresa atual</label>
-          <select
-            id="currentCompany"
-            class="company-select"
-            [ngModel]="currentCompanyId()"
-            (ngModelChange)="setCurrentCompany($event)">
-            @for (company of companies(); track company.id) {
-              <option [ngValue]="company.id">{{ company.tradeName }}</option>
-            }
-          </select>
-        </div>
-      }
-
-      <p class="group">Visão geral</p>
-
-      <a class="item" routerLink="/dashboard" routerLinkActive="active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 4h6v8H4zM4 16h6v4H4zM14 12h6v8h-6zM14 4h6v4h-6z"/>
-        </svg>
-        Dashboard
-      </a>
-
-      <p class="group">Cadastros</p>
-
-      <a class="item" routerLink="/companies" routerLinkActive="active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 21h18M5 21V7l7-4 7 4v14"/>
-          <path d="M10 9h.01M14 9h.01M10 13h.01M14 13h.01M10 17h4"/>
-        </svg>
-        Empresas
-      </a>
-
-      <a class="item" routerLink="/bank-accounts" routerLinkActive="active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 21h18M3 10h18M5 6l7-3 7 3v4H5z"/>
-          <path d="M6 10v11M10 10v11M14 10v11M18 10v11"/>
-        </svg>
-        Contas bancárias
-      </a>
-
-      <p class="group">Financeiro</p>
-
-      <a class="item" routerLink="/transactions" routerLinkActive="active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 10h14l-4-4M17 14H3l4 4"/>
-        </svg>
-        Fluxo de caixa
-      </a>
-
-      <a class="item" routerLink="/reports" routerLinkActive="active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
-        </svg>
-        Relatórios
-      </a>
-    </div>
-
-    <div class="footer">
-      <span class="avatar">{{ userInitials() }}</span>
-      <span class="user">
-        <span class="user-name">{{ user()?.name ?? 'Usuário' }}</span>
-        <span class="user-role">Usuário</span>
-      </span>
-      <button
-        type="button"
-        class="logout"
-        (click)="logout()"
-        aria-label="Sair do sistema"
-        title="Sair do sistema"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/>
-          <path d="M9 12h12l-3-3M18 15l3-3"/>
-        </svg>
-      </button>
-    </div>
+  <nav class="nav" aria-label="Principal">
+    <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Visão geral</a>
+    <a routerLink="/transactions" routerLinkActive="active" ariaCurrentWhenActive="page">Lançamentos</a>
+    <a routerLink="/bank-accounts" routerLinkActive="active" ariaCurrentWhenActive="page">Contas</a>
+    <a routerLink="/companies" routerLinkActive="active" ariaCurrentWhenActive="page">Empresas</a>
+    <a routerLink="/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Relatórios</a>
+    <span class="nav-ind" aria-hidden="true" [style.transform]="indicator().transform" [style.opacity]="indicator().visible ? 1 : 0"></span>
   </nav>
 
-  <main class="content">
-    <router-outlet></router-outlet>
-  </main>
-</div>
+  <div class="end">
+    @if (companies().length > 0) {
+      <label class="visually-hidden" for="currentCompany">Empresa atual</label>
+      <select
+        id="currentCompany"
+        class="company-select"
+        [ngModel]="currentCompanyId()"
+        (ngModelChange)="setCurrentCompany($event)">
+        @for (company of companies(); track company.id) {
+          <option [ngValue]="company.id">{{ company.tradeName }}</option>
+        }
+      </select>
+    }
+
+    <div class="prefs" (keydown.escape)="closePrefs(prefsButton)">
+      <button
+        #prefsButton
+        type="button"
+        class="prefs-btn"
+        aria-controls="prefs-panel"
+        [attr.aria-expanded]="prefsOpen()"
+        (click)="togglePrefs()">
+        Ajustes
+      </button>
+
+      @if (prefsOpen()) {
+        <div class="prefs-panel" id="prefs-panel">
+          <fieldset>
+            <legend class="pa-label">Aparência</legend>
+            <div class="choice">
+              @for (option of themes; track option.value) {
+                <label>
+                  <input
+                    type="radio"
+                    name="theme"
+                    [value]="option.value"
+                    [checked]="prefs.theme() === option.value"
+                    (change)="prefs.setTheme(option.value)" />
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="pa-label">Tamanho do texto</legend>
+            <div class="choice">
+              @for (option of sizes; track option.value) {
+                <label>
+                  <input
+                    type="radio"
+                    name="text-size"
+                    [value]="option.value"
+                    [checked]="prefs.size() === option.value"
+                    (change)="prefs.setSize(option.value)" />
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <p class="hint">Fica salvo neste navegador.</p>
+
+          <div class="account">
+            <span>{{ user()?.name ?? 'Usuário' }}</span>
+            <button type="button" class="link" (click)="logout()">Sair</button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</header>
+
+<main class="wrap content">
+  <router-outlet></router-outlet>
+</main>

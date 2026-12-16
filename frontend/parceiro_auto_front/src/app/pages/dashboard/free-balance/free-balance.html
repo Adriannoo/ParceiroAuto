@@ -1,97 +1,103 @@
-<section class="columns">
-  <article class="panel">
-    <div class="panel-header">
-      <h2>Saldo livre hoje</h2>
-      @if (setting()?.configured && !editing()) {
-        <button type="button" class="btn btn-link btn-sm p-0" (click)="editing.set(true)">Alterar DAS</button>
-      }
-    </div>
-
+<section class="hero">
+  <div class="hero-main">
+    <p class="pa-label">Saldo livre hoje</p>
     @if (loading() && !summary()) {
-      <p class="text-muted inline-empty">Calculando…</p>
+      <p class="big muted" aria-busy="true">Calculando…</p>
     } @else if (summary(); as data) {
-      <strong class="big" [class.expense]="data.freeBalance < 0">{{ brl(data.freeBalance) }}</strong>
-      <div class="bar" role="img"
-        [attr.aria-label]="reservedPercent() + '% do saldo está guardado para o DAS'">
-        <span class="free" [style.width.%]="100 - reservedPercent()"></span>
-        <span class="tax" [style.width.%]="reservedPercent()"></span>
-      </div>
-      <p class="note">
-        No banco: {{ brl(data.bankBalance) }}
+      @let parts = heroParts();
+      @if (delta(); as change) {
+        <span class="delta" [class.up]="change.up" aria-hidden="true" (animationend)="delta.set(null)">{{ change.text }}</span>
+      }
+      <p class="big" [class.neg]="data.freeBalance < 0"><span class="cur">R$</span>{{ parts.sign }}{{ parts.int }}<span class="cents">{{ parts.cents }}</span></p>
+    }
+    @if (error()) {
+      <p class="text-danger mt-3">{{ error() }}</p>
+    }
+  </div>
+
+  @if (summary(); as data) {
+    <div class="hero-side">
+      <dl class="sum">
+        <dt>No banco</dt>
+        <dd [class.tick-up]="tick().bank === 'up'" [class.tick-down]="tick().bank === 'down'">{{ brl(data.bankBalance) }}</dd>
         @if (data.taxConfigured) {
-          · <strong class="tax-text">{{ brl(data.taxReserved) }} guardados para o DAS</strong>
+          @for (due of reservedDues(); track due.competence) {
+            <dt>DAS de {{ monthName(due.competence) }}</dt>
+            <dd [class.paying]="paying() === due.competence">− {{ brl(due.amount) }}</dd>
+          }
         }
-      </p>
+        <dt class="total-dt">Livre</dt>
+        <dd class="total" [class.neg]="data.freeBalance < 0" [class.tick-up]="tick().free === 'up'" [class.tick-down]="tick().free === 'down'">{{ brl(data.freeBalance) }}</dd>
+      </dl>
 
       @if (data.taxConfigured) {
+        <p class="pa-note">{{ brl(data.taxReserved) }} guardados para o DAS.</p>
         <ul class="dues">
           @for (due of reservedDues(); track due.competence) {
             <li>
-              <span>DAS de {{ monthName(due.competence) }} · vence {{ dayMonth(due.dueDate) }}</span>
-              <span class="value">{{ brl(due.amount) }}</span>
-              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="markPaid(due.competence)">
-                Já paguei
-              </button>
+              <span>Vence {{ dayMonth(due.dueDate) }}</span>
+              <button type="button" class="link" [disabled]="paying() === due.competence" (click)="markPaid(due.competence)">Já paguei</button>
             </li>
           }
         </ul>
+        @if (setting()?.configured && !editing()) {
+          <button type="button" class="link" (click)="editing.set(true)">Mudar o cálculo do DAS</button>
+        }
+      } @else if (!editing()) {
+        <p class="pa-note">Informe o DAS para separar o dinheiro do imposto.</p>
       }
 
       @if (editing()) {
         <form class="tax-form" (submit)="$event.preventDefault(); saveSetting()">
-          <p class="form-title">Como a empresa paga o DAS?</p>
-          <div class="modes" role="radiogroup" aria-label="Forma do DAS">
-            <label>
-              <input type="radio" name="mode" value="FIXO" [checked]="mode() === 'FIXO'" (change)="mode.set('FIXO')" />
-              Valor fixo por mês (MEI)
-            </label>
-            <label>
-              <input type="radio" name="mode" value="PERCENTUAL" [checked]="mode() === 'PERCENTUAL'"
-                (change)="mode.set('PERCENTUAL')" />
-              % das entradas (Simples)
-            </label>
-          </div>
-          <div class="row-inline">
-            <label>
-              {{ mode() === 'FIXO' ? 'Valor do DAS (R$)' : 'Alíquota (%)' }}
-              <input class="form-control form-control-sm" inputmode="decimal" [value]="amount()"
-                (input)="amount.set(read($event))" [placeholder]="mode() === 'FIXO' ? '86,05' : '6'" />
-            </label>
-            <label>
-              Vence no dia
-              <input class="form-control form-control-sm" inputmode="numeric" [value]="dueDay()"
-                (input)="dueDay.set(read($event))" />
-            </label>
-            <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+          <p class="sentence">
+            Pago o DAS como
+            <label class="visually-hidden" for="das-mode">Forma do DAS</label>
+            <select id="das-mode" class="inline-field" [value]="mode()" (change)="mode.set($any($event.target).value)">
+              <option value="FIXO">valor fixo (MEI)</option>
+              <option value="PERCENTUAL">% das entradas (Simples)</option>
+            </select>
+            de
+            <label class="visually-hidden" for="das-amount">{{ mode() === 'FIXO' ? 'Valor do DAS em reais' : 'Alíquota em %' }}</label>
+            <input id="das-amount" class="inline-field n" inputmode="decimal" [value]="amount()"
+              (input)="amount.set(read($event))" [placeholder]="mode() === 'FIXO' ? '86,05' : '6'" /><span class="nowrap">{{ mode() === 'FIXO' ? ' reais' : '%' }},</span>
+            com vencimento no dia
+            <label class="visually-hidden" for="das-day">Dia do vencimento</label>
+            <input id="das-day" class="inline-field n" inputmode="numeric" [value]="dueDay()" (input)="dueDay.set(read($event))" />.
+          </p>
+          <div class="pa-actions">
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            @if (setting()?.configured) {
+              <button type="button" class="link" (click)="editing.set(false)">Cancelar</button>
+            }
           </div>
         </form>
-      } @else if (!data.taxConfigured) {
-        <p class="note">Informe o DAS para separar o dinheiro do imposto.</p>
       }
-    }
-    @if (error()) {
-      <p class="text-danger inline-empty mt-2">{{ error() }}</p>
-    }
-  </article>
+    </div>
+  }
+</section>
 
-  <article class="panel">
+<section class="ask-block">
+  <div class="ask-head">
     <h2>Posso gastar?</h2>
-    <form class="row-inline" (submit)="$event.preventDefault(); ask()">
-      <label>
-        Valor (R$)
-        <input class="form-control form-control-sm" inputmode="decimal" placeholder="3.000"
-          [value]="spendValue()" (input)="spendValue.set(read($event))" />
-      </label>
-      <label>
-        Dia
-        <input class="form-control form-control-sm" type="date" [value]="spendDate()"
-          (input)="spendDate.set(read($event))" />
-      </label>
-      <button type="submit" class="btn btn-primary btn-sm" [disabled]="asking()">Perguntar</button>
+    <p class="pa-note">Usa a previsão de 90 dias, já sem o dinheiro do DAS. Nada é lançado.</p>
+  </div>
+  <div>
+    <form class="ask" (submit)="$event.preventDefault(); ask()">
+      Posso gastar R$
+      <label class="visually-hidden" for="spend-value">Valor</label>
+      <input id="spend-value" class="inline-field v" inputmode="decimal" placeholder="3.000"
+        [value]="spendValue()" (input)="spendValue.set(read($event))" />
+      no dia
+      <label class="visually-hidden" for="spend-date">Dia</label>
+      <input id="spend-date" class="inline-field d" type="date" [value]="spendDate()"
+        (input)="spendDate.set(read($event))" /><span class="nowrap">?</span>
+      <button type="submit" class="btn btn-primary" [disabled]="asking()">Perguntar</button>
     </form>
     @if (answer(); as result) {
-      <p class="answer" [class.ok]="result.fits" [class.no]="!result.fits">{{ answerText() }}</p>
+      @let parts = answerParts();
+      <p class="answer" [class.ok]="result.fits" [class.no]="!result.fits">
+        <b [class.neg]="!result.fits">{{ parts.head }}</b> {{ parts.rest }}
+      </p>
     }
-    <p class="footer-note">Simulação: nada é lançado. Usa a previsão de 90 dias já sem o imposto guardado.</p>
-  </article>
+  </div>
 </section>

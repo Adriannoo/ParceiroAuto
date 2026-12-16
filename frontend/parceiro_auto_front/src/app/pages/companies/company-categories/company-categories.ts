@@ -8,9 +8,10 @@ import { CompanyService } from '../company.service';
 import { TransactionCategory, TransactionType } from '../../transactions/transaction.model';
 import { TransactionCategoryService } from '../../transactions/transaction-category.service';
 
+import { Dialog } from '../../../shared/dialog/dialog';
 @Component({
   selector: 'app-company-categories',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Dialog],
   templateUrl: './company-categories.html',
   styleUrl: './company-categories.scss',
 })
@@ -61,7 +62,7 @@ export class CompanyCategories {
     this.categories.set([]);
     this.loading.set(false);
     if (!companyId) {
-      this.error.set('Selecione uma empresa na sidebar ou cadastre uma empresa para gerenciar categorias.');
+      this.error.set('Selecione uma empresa no alto da página ou cadastre uma empresa para gerenciar categorias.');
       return;
     }
     this.error.set(null);
@@ -118,7 +119,7 @@ export class CompanyCategories {
 
     const companyId = this.companyId();
     if (!companyId || this.saving() || this.loading() || this.company()?.id !== companyId) {
-      this.error.set('Selecione uma empresa na sidebar e aguarde o carregamento.');
+      this.error.set('Selecione uma empresa no alto da página e aguarde o carregamento.');
       return;
     }
     const data = this.form.getRawValue();

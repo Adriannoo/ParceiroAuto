@@ -64,7 +64,7 @@ export const routes: Routes = [
           { path: '**', redirectTo: '' },
         ],
       },
-      { path: 'reports', component: Reports },
+      { path: 'reports', component: Reports, title: 'Relatórios' },
     ],
   },
 ];

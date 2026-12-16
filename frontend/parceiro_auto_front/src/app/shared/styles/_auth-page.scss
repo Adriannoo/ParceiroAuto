@@ -1,0 +1,145 @@
+/* Tela de entrada (login e cadastro): coluna única com a logo, sem cartão. */
+:host {
+  display: block;
+}
+
+/* Entrada: coluna única, sem cartão; a logo e o título fazem a hierarquia */
+.login-page,
+.register-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-8) var(--space-5);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.login-card,
+.register-card {
+  width: min(100%, 400px);
+}
+
+.logo {
+  margin-bottom: var(--space-9);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+  margin-bottom: var(--space-3);
+}
+
+.subtitle {
+  margin: 0 0 var(--space-7);
+  color: var(--text-2);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.field-group {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+}
+
+label {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-input);
+  border-radius: 0;
+  color: var(--text);
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:focus {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+
+  &::placeholder {
+    color: var(--text-3);
+  }
+}
+
+.login-btn,
+.register-btn,
+.back-btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out);
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.login-btn {
+  width: 100%;
+  margin-top: var(--space-3);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+}
+
+/* Ação secundária: texto sublinhado */
+.register-btn,
+.back-btn {
+  margin-top: var(--space-5);
+  padding: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--text-3);
+  text-underline-offset: 4px;
+
+  &:hover:not(:disabled) {
+    text-decoration-color: var(--accent);
+  }
+}
+
+.error-banner,
+.error-message {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  color: var(--neg);
+
+  p {
+    margin: 0;
+  }
+}
+
+.close-button {
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.help-text {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}

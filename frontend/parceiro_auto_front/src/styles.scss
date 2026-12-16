@@ -1,3 +1,684 @@
+/*
+  Identidade do Parceiro Auto: livro contábil, escuro primeiro.
+  A tela se organiza por espaço e tipografia; linha só quando tem função
+  (campo, soma, total, zero do gráfico). Cor de destaque: o azul da marca.
+*/
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101010;
+  --layer: #1c1c1b;
+  --text: #f3f2ef;
+  --text-2: #a3a29d;
+  --text-3: #8a8a86;
+  --line: #2e2e2c;
+  --line-input: #6e6e6a;
+  --neg: #ec8a78;
+  --brand: #1355fc;
+  --accent: #6b92ff;
+  --on-brand: #ffffff;
+  --logo-blue: #4a7bff;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f6f3;
+  --layer: #ecebe6;
+  --text: #161616;
+  --text-2: #5a5a55;
+  --text-3: #6c6c66;
+  --line: #dcdbd6;
+  --line-input: #8a8a86;
+  --neg: #b2321f;
+  --brand: #1355fc;
+  --accent: #1355fc;
+  --on-brand: #ffffff;
+  --logo-blue: #1355fc;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --radius: 4px;
+  /* DIN, a letra de notas fiscais e formulários. No Windows vem como Bahnschrift. */
+  --font: 'Bahnschrift', 'DIN Alternate', 'DIN 2014', 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+  --hero: clamp(64px, 10vw, 152px);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-enter: 360ms;
+  --dur-draw: 720ms;
+  --stagger: 60ms;
+  --max: 1200px;
+
+  /* Bootstrap segue os mesmos tokens */
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--text);
+  --bs-body-font-family: var(--font);
+  --bs-body-font-weight: 350;
+  --bs-secondary-color: var(--text-2);
+  --bs-tertiary-color: var(--text-3);
+  --bs-emphasis-color: var(--text);
+  --bs-border-color: var(--line);
+  --bs-border-radius: var(--radius);
+  --bs-border-radius-sm: var(--radius);
+  --bs-border-radius-lg: var(--radius);
+  --bs-primary: var(--brand);
+  --bs-primary-rgb: 19, 85, 252;
+  --bs-danger: var(--neg);
+  --bs-focus-ring-color: var(--accent);
+}
+
 * {
-  font-family: Arial, Helvetica, sans-serif;
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  transition:
+    background var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+html[data-size='lg'] body {
+  zoom: 1.125;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: 350;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Movimento: cada efeito mostra o que mudou ---------- */
+
+/* Entrada da tela: os blocos de primeiro nível sobem na ordem de leitura.
+   Bloco que chega depois (dados carregados) entra do mesmo jeito. */
+.content > :not(router-outlet) > :not(app-dialog) {
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+
+@for $i from 2 through 6 {
+  .content > :not(router-outlet) > :nth-child(#{$i}) {
+    animation-delay: calc(#{$i - 1} * var(--stagger));
+  }
+}
+
+/* Troca de tema: cruzamento curto em vez de piscar. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: ease-out;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  margin: 0;
+  color: var(--text);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+h2 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+/* ---------- Padrões de página (usados por todas as telas; prefixo pa- evita colisão) ---------- */
+
+.pa-label,
+.form-label {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+
+.text-muted,
+.muted {
+  color: var(--text-2) !important;
+}
+
+.text-danger,
+.neg {
+  color: var(--neg) !important;
+}
+
+/* Saída não é alerta: só o sinal diferencia. Vermelho fica para negativo e erro. */
+.income,
+.expense {
+  color: inherit;
+}
+
+.text-primary {
+  color: var(--accent) !important;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
+
+  h1 {
+    font-size: var(--text-2xl);
+  }
+
+  p {
+    margin: var(--space-2) 0 0;
+    color: var(--text-2);
+  }
+}
+
+.pa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Bloco de conteúdo: sem caixa, separado pelo espaço */
+.panel,
+.card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0 0 var(--space-9);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.card-body {
+  padding: 0;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.pa-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  column-gap: var(--space-8);
+  align-items: start;
+}
+
+.inline-empty,
+.pa-empty p {
+  color: var(--text-2);
+  margin: var(--space-2) 0 0;
+}
+
+.pa-empty {
+  max-width: 44ch;
+  padding: var(--space-8) 0;
+
+  h2 {
+    margin-bottom: var(--space-4);
+  }
+
+  p {
+    margin-bottom: var(--space-6);
+  }
+}
+
+.footer-note,
+.pa-note {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.date-pill {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.tag {
+  display: inline-block;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* ---------- Botões ---------- */
+
+.btn {
+  --bs-btn-padding-x: var(--space-5);
+  --bs-btn-font-size: var(--text-sm);
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--radius);
+  --bs-btn-border-width: 0;
+  --bs-btn-focus-box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  white-space: nowrap;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    text-decoration-color var(--dur-fast) var(--ease-out);
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:disabled,
+  &.disabled {
+    opacity: 0.45;
+  }
+}
+
+.btn-primary,
+.btn-success {
+  --bs-btn-bg: var(--brand);
+  --bs-btn-color: var(--on-brand);
+  --bs-btn-hover-bg: var(--brand);
+  --bs-btn-hover-color: var(--on-brand);
+  --bs-btn-active-bg: var(--brand);
+  --bs-btn-active-color: var(--on-brand);
+  --bs-btn-disabled-bg: var(--brand);
+  --bs-btn-disabled-color: var(--on-brand);
+
+  &:hover {
+    opacity: 0.88;
+  }
+}
+
+/* Ação secundária: texto sublinhado, sem caixa */
+.btn-link,
+.btn-light,
+.btn-secondary,
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-danger,
+.btn-outline-success,
+.link {
+  --bs-btn-bg: transparent;
+  --bs-btn-color: var(--text);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-color: var(--text);
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-color: var(--text);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-color: var(--text-2);
+  --bs-btn-padding-x: var(--space-1);
+  --bs-btn-font-weight: 400;
+  background: transparent;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--text-3);
+  font-size: var(--text-sm);
+
+  &:hover {
+    text-decoration-color: var(--accent);
+  }
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 0;
+  padding: 0 var(--space-1);
+  cursor: pointer;
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--neg);
+  --bs-btn-hover-color: var(--neg);
+  --bs-btn-active-color: var(--neg);
+  color: var(--neg);
+}
+
+.btn-sm {
+  min-height: 36px;
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--neg);
+  --bs-btn-color: var(--bg);
+  --bs-btn-hover-bg: var(--neg);
+  --bs-btn-hover-color: var(--bg);
+  --bs-btn-active-bg: var(--neg);
+  --bs-btn-active-color: var(--bg);
+  --bs-btn-disabled-bg: var(--neg);
+  --bs-btn-disabled-color: var(--bg);
+
+  &:hover {
+    opacity: 0.88;
+  }
+}
+
+/* Grupo de filtros: palavras lado a lado, a escolhida sublinhada no azul */
+.btn-group {
+  gap: var(--space-4);
+
+  > .btn {
+    --bs-btn-padding-x: 0;
+    border-radius: 0 !important;
+    color: var(--text-2);
+    text-decoration: none;
+    text-underline-offset: 8px;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &.active {
+      color: var(--text);
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 2px;
+    }
+  }
+}
+
+.btn-close {
+  filter: none;
+  opacity: 0.7;
+
+  [data-theme='dark'] & {
+    filter: invert(1);
+  }
+}
+
+/* ---------- Campos: só a linha de baixo ---------- */
+
+.form-control,
+.form-select {
+  background-color: transparent;
+  color: var(--text);
+  border: 0;
+  border-bottom: 1px solid var(--line-input);
+  border-radius: 0;
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  font-size: var(--text-md);
+  box-shadow: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:focus {
+    background-color: transparent;
+    color: var(--text);
+    border-bottom-color: var(--accent);
+    box-shadow: none;
+  }
+
+  &::placeholder {
+    color: var(--text-3);
+  }
+
+  &:disabled {
+    background-color: transparent;
+    color: var(--text-2);
+  }
+
+  &.is-invalid {
+    border-bottom-color: var(--neg);
+    background-image: none;
+    padding-right: 0;
+  }
+}
+
+textarea.form-control {
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.form-control-sm,
+.form-select-sm {
+  min-height: 36px;
+  font-size: var(--text-sm);
+}
+
+.form-select {
+  padding-right: var(--space-5);
+  background-position: right 0 center;
+  cursor: pointer;
+
+  [data-theme='dark'] & {
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a3a29d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  }
+
+  option {
+    background: var(--bg);
+    color: var(--text);
+  }
+}
+
+.form-check-input {
+  background-color: transparent;
+  border-color: var(--line-input);
+
+  &:checked {
+    background-color: var(--brand);
+    border-color: var(--brand);
+  }
+
+  &:focus {
+    box-shadow: none;
+    border-color: var(--accent);
+  }
+}
+
+.invalid-feedback {
+  color: var(--neg);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Tabelas: livro-caixa, sem linhas entre as linhas ---------- */
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--text);
+  --bs-table-hover-bg: transparent;
+  --bs-table-hover-color: var(--text);
+  --bs-table-striped-bg: transparent;
+  --bs-table-border-color: transparent;
+  margin: 0;
+  color: var(--text);
+
+  > :not(caption) > * > * {
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    vertical-align: baseline;
+  }
+
+  thead th,
+  .table-light th {
+    --bs-table-bg: transparent;
+    padding-bottom: var(--space-4);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  tbody tr:hover td {
+    color: var(--text);
+  }
+}
+
+.table-light {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--text-2);
+}
+
+/* Fim do formulário: espaço no lugar de linha divisória */
+.form-gap {
+  height: var(--space-7);
+}
+
+/* Ações de linha em tabela: links com respiro entre eles */
+td > .btn + .btn,
+td > .link + .link,
+td > .btn + .link,
+td > .link + .btn {
+  margin-left: var(--space-3);
+}
+
+/* ---------- Avisos, carregando, modais ---------- */
+
+.alert {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0 0 var(--space-6);
+  color: var(--text);
+}
+
+.alert-danger {
+  color: var(--neg);
+}
+
+.alert-success,
+.alert-info {
+  color: var(--text);
+}
+
+.spinner-border {
+  color: var(--text-2) !important;
+  border-width: 2px;
+}
+
+.pa-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+/* Página parada atrás da janela modal. */
+html.dialog-open {
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .page-header {
+    margin-bottom: var(--space-7);
+  }
+
+  .panel,
+  .card {
+    margin-bottom: var(--space-8);
+  }
+
+  h1,
+  .page-header h1 {
+    font-size: var(--text-xl);
+  }
 }

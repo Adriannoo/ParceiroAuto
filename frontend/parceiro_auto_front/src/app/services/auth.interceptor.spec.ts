@@ -2,11 +2,10 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import Swal from 'sweetalert2';
+import { ToastService } from '../shared/toast/toast.service';
 import { authInterceptor } from './auth.interceptor';
 import { environment } from '../../environments/environment';
 
-vi.mock('sweetalert2', () => ({ default: { fire: vi.fn() } }));
 
 describe('Interceptor JWT', () => {
   const TOKEN_KEY = 'parceiro-auto:token';
@@ -17,7 +16,6 @@ describe('Interceptor JWT', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    vi.mocked(Swal.fire).mockClear();
     TestBed.configureTestingModule({ providers: [
       provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([]),
     ] });
@@ -66,7 +64,7 @@ describe('Interceptor JWT', () => {
     localStorage.setItem(TOKEN_KEY, 'abc');
     client.get(`${api}/companies/9`).subscribe({ error: () => undefined });
     http.expectOne(`${api}/companies/9`).flush({ mensagem: 'Acesso negado', dados: null }, { status: 403, statusText: 'Forbidden' });
-    await vi.waitFor(() => expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sem permissão', text: 'Acesso negado' })));
+    expect(TestBed.inject(ToastService).current()).toEqual(expect.objectContaining({ tone: 'error', text: 'Sem permissão. Acesso negado' }));
     expect(localStorage.getItem(TOKEN_KEY)).toBe('abc');
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -75,7 +73,7 @@ describe('Interceptor JWT', () => {
     localStorage.setItem(TOKEN_KEY, 'abc');
     client.get(`${api}/companies`).subscribe({ error: () => undefined });
     http.expectOne(`${api}/companies`).error(new ProgressEvent('error'), { status: 0, statusText: '' });
-    await vi.waitFor(() => expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: 'Servidor fora do ar' })));
+    expect(TestBed.inject(ToastService).current()?.text).toContain('Servidor fora do ar');
     expect(localStorage.getItem(TOKEN_KEY)).toBe('abc');
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -84,6 +82,6 @@ describe('Interceptor JWT', () => {
     client.post(`${api}/users/login`, {}).subscribe({ error: () => undefined });
     http.expectOne(`${api}/users/login`).error(new ProgressEvent('error'), { status: 0, statusText: '' });
     await new Promise(resolve => setTimeout(resolve, 20));
-    expect(Swal.fire).not.toHaveBeenCalled();
+    expect(TestBed.inject(ToastService).current()).toBeNull();
   });
 });

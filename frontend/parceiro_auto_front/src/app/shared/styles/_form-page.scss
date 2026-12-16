@@ -1,0 +1,24 @@
+/* Formulário de cadastro longo (empresa, conta). */
+:host {
+  display: block;
+}
+
+/* Formulário longo: seções separadas por espaço, campos só com a linha de baixo */
+.section {
+  margin: var(--space-8) 0 var(--space-5);
+  font-size: var(--text-lg);
+  font-weight: 400;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.form-text {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+form {
+  max-width: 880px;
+}

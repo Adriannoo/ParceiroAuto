@@ -128,27 +128,15 @@
 </div>
 
 @if (companyToDelete(); as company) {
-  <div class="modal fade show d-block" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">Excluir empresa</h5>
-          <button type="button" class="btn-close" [disabled]="deleting()" (click)="closeConfirmation()" aria-label="Fechar"></button>
-        </div>
-        <div class="modal-body">
-          <p class="mb-0">
-            Excluir <strong>{{ company.legalName }}</strong>? Essa ação não pode ser desfeita.
-          </p>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-light" [disabled]="deleting()" (click)="closeConfirmation()">Cancelar</button>
-          <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="confirmDeletion()">
-            {{ deleting() ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
+  <app-dialog title="Excluir empresa" [busy]="deleting()" (closed)="closeConfirmation()">
+    <p class="mb-0">
+      Excluir <strong>{{ company.legalName }}</strong>? Essa ação não pode ser desfeita.
+    </p>
+    <div class="pa-dialog-actions">
+      <button type="button" class="link" [disabled]="deleting()" (click)="closeConfirmation()">Cancelar</button>
+      <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="confirmDeletion()">
+        {{ deleting() ? 'Excluindo...' : 'Excluir' }}
+      </button>
     </div>
-  </div>
-
-  <div class="modal-backdrop fade show"></div>
+  </app-dialog>
 }

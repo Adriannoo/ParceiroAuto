@@ -11,9 +11,10 @@ import { BankAccountService } from '../bank-account.service';
 
 type AccountFilter = BankAccountType | 'all';
 
+import { Dialog } from '../../../shared/dialog/dialog';
 @Component({
   selector: 'app-bank-account-list',
-  imports: [CurrencyPipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, FormsModule, RouterLink, Dialog],
   templateUrl: './bank-account-list.html',
   styleUrl: './bank-account-list.scss',
 })

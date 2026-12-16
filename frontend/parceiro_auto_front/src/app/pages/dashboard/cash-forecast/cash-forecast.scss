@@ -1,154 +1,106 @@
-$azul: #2f7de1;
-$verde: #1d9e75;
-$vermelho: #d1524a;
-$texto: #111827;
-$texto-fraco: #6b7280;
-$borda: #e5e7eb;
-
 :host {
   display: block;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  margin-bottom: 16px;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.panel {
-  background-color: #ffffff;
-  border-radius: 12px;
-  padding: 18px 20px;
-
-  h2 {
-    font-size: 0.85rem;
-    font-weight: 600;
-    margin: 0 0 14px;
-  }
-}
-
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-
-  h2 {
-    margin: 0;
-  }
+  margin-top: var(--space-10);
 }
 
 .account-select {
   width: auto;
-  font-size: 0.75rem;
+  min-width: 180px;
 }
 
+/* A previsão é desenhada de hoje para o futuro: um véu na cor do fundo recua para a direita. */
+.chart-draw {
+  position: relative;
+}
+
+.veil {
+  position: absolute;
+  inset: -8px -8px -8px 0;
+  background: var(--bg);
+  transform: scaleX(0);
+  transform-origin: right;
+  pointer-events: none;
+  animation: unveil var(--dur-draw) var(--ease-out) both;
+}
+
+.forecast-chart .marker {
+  animation: fade var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--dur-draw) - 120ms);
+}
+
+@keyframes unveil {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+/* Gráfico de degraus: linha no azul, zero pontilhado, marca no pior dia */
 .forecast-chart {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 
   .zero {
-    stroke: $vermelho;
+    stroke: var(--line-input);
     stroke-width: 1;
-    stroke-dasharray: 4 3;
+    stroke-dasharray: 2 5;
+    vector-effect: non-scaling-stroke;
   }
 
   .line {
     fill: none;
-    stroke: $azul;
-    stroke-width: 2;
+    stroke: var(--accent);
+    stroke-width: 1.5;
     stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
   }
 
   .marker {
-    fill: $vermelho;
+    fill: var(--neg);
   }
 }
 
 .forecast-alert,
 .forecast-ok {
-  font-size: 0.8rem;
-  margin: 12px 0 0;
-  padding: 8px 12px;
-  border-radius: 6px;
+  margin: var(--space-5) 0 0;
+  max-width: 60ch;
+  font-size: var(--text-lg);
 }
 
-.forecast-alert {
-  color: $texto;
-  background-color: #fdf1f0;
-  border-left: 3px solid $vermelho;
+.forecast-alert strong {
+  font-weight: 600;
+  color: var(--neg);
 }
 
-.forecast-ok {
-  color: $texto;
-  background-color: #eef8f4;
-  border-left: 3px solid $verde;
+.sub {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-5);
 }
 
+/* Lista sem linhas: data, descrição, valor */
 .generated {
   list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0;
+  display: grid;
+  row-gap: var(--space-4);
 
   li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 0;
-    border-bottom: 1px solid $borda;
-    font-size: 0.82rem;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+    align-items: baseline;
   }
 
-  .info {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-
-    small {
-      color: $texto-fraco;
-      font-size: 0.7rem;
-    }
+  .info small {
+    display: block;
+    color: var(--text-2);
+    font-size: var(--text-sm);
   }
 
   .value {
-    font-weight: 600;
+    text-align: right;
     white-space: nowrap;
-
-    &.income {
-      color: $verde;
-    }
-
-    &.expense {
-      color: $vermelho;
-    }
   }
-}
-
-.date-pill {
-  flex-shrink: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: $texto-fraco;
-  background-color: #f1f2f4;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.inline-empty {
-  font-size: 0.83rem;
-  margin: 0;
-}
-
-.footer-note {
-  font-size: 0.7rem;
-  color: $texto-fraco;
-  margin: 12px 0 0;
 }

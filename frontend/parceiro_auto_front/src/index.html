@@ -1,11 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <title>Parceiro Auto</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- Aplica tema e tamanho do texto salvos antes de desenhar, para não piscar -->
+  <script>
+    (function () {
+      var t = 'dark', z = 'md';
+      try { t = localStorage.getItem('theme') || 'dark'; z = localStorage.getItem('text-size') || 'md'; } catch (e) {}
+      if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.bsTheme = t;
+      document.documentElement.dataset.size = z;
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

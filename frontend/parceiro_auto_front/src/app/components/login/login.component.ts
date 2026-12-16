@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { Logo } from '../../shared/logo/logo';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -6,7 +7,7 @@ import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink, FormsModule, CommonModule],
+  imports: [RouterLink, FormsModule, CommonModule, Logo],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })

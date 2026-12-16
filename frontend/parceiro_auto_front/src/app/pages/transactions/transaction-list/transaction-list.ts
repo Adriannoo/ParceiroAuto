@@ -21,9 +21,11 @@ import { TransactionCategoryService } from '../transaction-category.service';
 
 type TypeFilter = 'all' | TransactionType;
 
+import { Dialog } from '../../../shared/dialog/dialog';
+import { LEAVE_MS, prefersReducedMotion } from '../../../shared/motion';
 @Component({
   selector: 'app-transaction-list',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Dialog],
   templateUrl: './transaction-list.html',
   styleUrl: './transaction-list.scss',
 })
@@ -54,6 +56,8 @@ export class TransactionList implements OnInit {
   error = signal<string | null>(null);
 
   transactionToDelete = signal<Transaction | null>(null);
+  /** Lançamento excluído que está saindo da tabela. */
+  leavingId = signal<number | null>(null);
   recurrenceToEdit = signal<RecurringTransaction | null>(null);
   recurrenceToDelete = signal<RecurringTransaction | null>(null);
 
@@ -128,7 +132,7 @@ export class TransactionList implements OnInit {
       },
       error: () => {
         this.loading.set(false);
-        this.error.set('Nao foi possivel carregar as movimentacoes da empresa atual.');
+        this.error.set('Não foi possível carregar os lançamentos da empresa atual.');
       },
     });
   }
@@ -169,10 +173,6 @@ export class TransactionList implements OnInit {
 
   paymentMethodLabel(transaction: Transaction): string {
     return paymentMethodLabel(transaction.method);
-  }
-
-  transactionTypeLabel(transaction: Transaction): string {
-    return transaction.type === 'ENTRADA' ? 'Entrada' : 'Saída';
   }
 
   recurrenceTypeLabel(transaction: RecurringTransaction): string {
@@ -222,9 +222,20 @@ export class TransactionList implements OnInit {
     this.transactionService.delete(transaction.id).subscribe({
       next: () => {
         this.closeConfirmation();
-        this.load();
+        // Tira só a linha excluída, sem esvaziar a tabela; antes, ela sai pela esquerda.
+        const remove = () => {
+          this.transactions.update((list) => list.filter((item) => item.id !== transaction.id));
+          this.leavingId.set(null);
+          this.loadRecurring();
+        };
+        if (prefersReducedMotion()) {
+          remove();
+          return;
+        }
+        this.leavingId.set(transaction.id);
+        setTimeout(remove, LEAVE_MS);
       },
-      error: () => this.error.set('Nao foi possivel excluir a movimentacao. Tente novamente.'),
+      error: () => this.error.set('Não foi possível excluir o lançamento. Tente novamente.'),
     });
   }
 

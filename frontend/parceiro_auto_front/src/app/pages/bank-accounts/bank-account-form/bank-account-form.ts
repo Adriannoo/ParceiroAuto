@@ -49,7 +49,7 @@ export class BankAccountForm {
         this.loading.set(false);
         this.form.disable();
         if (!companyId) {
-          this.error.set('Selecione uma empresa na sidebar ou cadastre uma empresa para continuar.');
+          this.error.set('Selecione uma empresa no alto da página ou cadastre uma empresa para continuar.');
           return;
         }
         this.error.set(null);
@@ -68,7 +68,7 @@ export class BankAccountForm {
             if (this.companyId() !== companyId) return;
             this.loading.set(false);
             if (account.companyId !== companyId) {
-              this.error.set('Esta conta nao pertence a empresa atual. Selecione a empresa correta na sidebar.');
+              this.error.set('Esta conta nao pertence a empresa atual. Selecione a empresa correta no alto da página.');
               return;
             }
             this.loadedCompanyId = companyId;
@@ -78,7 +78,7 @@ export class BankAccountForm {
           },
           error: () => {
             this.loading.set(false);
-            this.error.set('Conta nao encontrada na empresa atual. Selecione a empresa correta na sidebar.');
+            this.error.set('Conta nao encontrada na empresa atual. Selecione a empresa correta no alto da página.');
           },
         });
         onCleanup(() => subscription.unsubscribe());
@@ -100,7 +100,7 @@ export class BankAccountForm {
 
     const companyId = this.companyId();
     if (!companyId) {
-      this.error.set('Selecione uma empresa na sidebar antes de salvar.');
+      this.error.set('Selecione uma empresa no alto da página antes de salvar.');
       return;
     }
     if (this.saving() || this.loading() || this.form.disabled || (this.editing && this.loadedCompanyId !== companyId)) {

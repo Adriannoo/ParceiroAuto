@@ -1,0 +1,14 @@
+<dialog
+  #dialog
+  class="dialog"
+  [attr.aria-labelledby]="titleId"
+  (cancel)="onCancel($event)"
+  (click)="onClick($event)">
+  <div class="box">
+    <div class="head">
+      <h2 class="title" [id]="titleId">{{ title() }}</h2>
+      <button type="button" class="btn-close" aria-label="Fechar" [disabled]="busy()" (click)="requestClose()"></button>
+    </div>
+    <ng-content />
+  </div>
+</dialog>

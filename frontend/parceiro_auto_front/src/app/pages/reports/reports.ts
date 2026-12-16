@@ -27,9 +27,10 @@ interface ReportColumn {
   value: (transaction: Transaction) => string;
 }
 
+import { Dialog } from '../../shared/dialog/dialog';
 @Component({
   selector: 'app-reports',
-  imports: [FormsModule],
+  imports: [FormsModule, Dialog],
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })
