@@ -115,6 +115,12 @@
                     </button>
                   }
                   <a
+                    [routerLink]="[account.id, 'check']"
+                    [queryParams]="{ companyId: account.companyId }"
+                    class="btn btn-sm btn-outline-secondary me-1">
+                    Conferir
+                  </a>
+                  <a
                     [routerLink]="[account.id, 'edit']"
                     [queryParams]="{ companyId: account.companyId }"
                     class="btn btn-sm btn-outline-primary me-1">

@@ -1,0 +1,97 @@
+<section class="columns">
+  <article class="panel">
+    <div class="panel-header">
+      <h2>Saldo livre hoje</h2>
+      @if (setting()?.configured && !editing()) {
+        <button type="button" class="btn btn-link btn-sm p-0" (click)="editing.set(true)">Alterar DAS</button>
+      }
+    </div>
+
+    @if (loading() && !summary()) {
+      <p class="text-muted inline-empty">Calculando…</p>
+    } @else if (summary(); as data) {
+      <strong class="big" [class.expense]="data.freeBalance < 0">{{ brl(data.freeBalance) }}</strong>
+      <div class="bar" role="img"
+        [attr.aria-label]="reservedPercent() + '% do saldo está guardado para o DAS'">
+        <span class="free" [style.width.%]="100 - reservedPercent()"></span>
+        <span class="tax" [style.width.%]="reservedPercent()"></span>
+      </div>
+      <p class="note">
+        No banco: {{ brl(data.bankBalance) }}
+        @if (data.taxConfigured) {
+          · <strong class="tax-text">{{ brl(data.taxReserved) }} guardados para o DAS</strong>
+        }
+      </p>
+
+      @if (data.taxConfigured) {
+        <ul class="dues">
+          @for (due of reservedDues(); track due.competence) {
+            <li>
+              <span>DAS de {{ monthName(due.competence) }} · vence {{ dayMonth(due.dueDate) }}</span>
+              <span class="value">{{ brl(due.amount) }}</span>
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="markPaid(due.competence)">
+                Já paguei
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (editing()) {
+        <form class="tax-form" (submit)="$event.preventDefault(); saveSetting()">
+          <p class="form-title">Como a empresa paga o DAS?</p>
+          <div class="modes" role="radiogroup" aria-label="Forma do DAS">
+            <label>
+              <input type="radio" name="mode" value="FIXO" [checked]="mode() === 'FIXO'" (change)="mode.set('FIXO')" />
+              Valor fixo por mês (MEI)
+            </label>
+            <label>
+              <input type="radio" name="mode" value="PERCENTUAL" [checked]="mode() === 'PERCENTUAL'"
+                (change)="mode.set('PERCENTUAL')" />
+              % das entradas (Simples)
+            </label>
+          </div>
+          <div class="row-inline">
+            <label>
+              {{ mode() === 'FIXO' ? 'Valor do DAS (R$)' : 'Alíquota (%)' }}
+              <input class="form-control form-control-sm" inputmode="decimal" [value]="amount()"
+                (input)="amount.set(read($event))" [placeholder]="mode() === 'FIXO' ? '86,05' : '6'" />
+            </label>
+            <label>
+              Vence no dia
+              <input class="form-control form-control-sm" inputmode="numeric" [value]="dueDay()"
+                (input)="dueDay.set(read($event))" />
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+          </div>
+        </form>
+      } @else if (!data.taxConfigured) {
+        <p class="note">Informe o DAS para separar o dinheiro do imposto.</p>
+      }
+    }
+    @if (error()) {
+      <p class="text-danger inline-empty mt-2">{{ error() }}</p>
+    }
+  </article>
+
+  <article class="panel">
+    <h2>Posso gastar?</h2>
+    <form class="row-inline" (submit)="$event.preventDefault(); ask()">
+      <label>
+        Valor (R$)
+        <input class="form-control form-control-sm" inputmode="decimal" placeholder="3.000"
+          [value]="spendValue()" (input)="spendValue.set(read($event))" />
+      </label>
+      <label>
+        Dia
+        <input class="form-control form-control-sm" type="date" [value]="spendDate()"
+          (input)="spendDate.set(read($event))" />
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm" [disabled]="asking()">Perguntar</button>
+    </form>
+    @if (answer(); as result) {
+      <p class="answer" [class.ok]="result.fits" [class.no]="!result.fits">{{ answerText() }}</p>
+    }
+    <p class="footer-note">Simulação: nada é lançado. Usa a previsão de 90 dias já sem o imposto guardado.</p>
+  </article>
+</section>

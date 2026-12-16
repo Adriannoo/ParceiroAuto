@@ -1,0 +1,178 @@
+$azul: #2f7de1;
+$verde: #1d9e75;
+$vermelho: #d1524a;
+$laranja: #e8590c;
+$texto: #111827;
+$texto-fraco: #6b7280;
+$borda: #e5e7eb;
+
+:host {
+  display: block;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  margin-bottom: 16px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background-color: #ffffff;
+  border-radius: 12px;
+  padding: 18px 20px;
+
+  h2 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin: 0 0 14px;
+  }
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.big {
+  display: block;
+  font-size: 1.6rem;
+  color: $texto;
+
+  &.expense {
+    color: $vermelho;
+  }
+}
+
+.bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background-color: #f1f2f4;
+  margin: 10px 0 6px;
+
+  .free {
+    background-color: $azul;
+  }
+
+  .tax {
+    background-color: $laranja;
+  }
+}
+
+.note,
+.footer-note {
+  font-size: 0.75rem;
+  color: $texto-fraco;
+  margin: 0;
+}
+
+.footer-note {
+  margin-top: 12px;
+  font-size: 0.7rem;
+}
+
+.tax-text {
+  color: $laranja;
+}
+
+.dues {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid $borda;
+    font-size: 0.8rem;
+
+    span:first-child {
+      flex: 1;
+    }
+  }
+
+  .value {
+    font-weight: 600;
+  }
+}
+
+.tax-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed $borda;
+  font-size: 0.8rem;
+}
+
+.form-title {
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 10px;
+
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+}
+
+.row-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: $texto-fraco;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  input {
+    width: 130px;
+  }
+}
+
+.answer {
+  font-size: 0.82rem;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: $texto;
+
+  &.ok {
+    background-color: #eef8f4;
+    border-left: 3px solid $verde;
+  }
+
+  &.no {
+    background-color: #fdf1f0;
+    border-left: 3px solid $vermelho;
+  }
+}
+
+.inline-empty {
+  font-size: 0.83rem;
+  margin: 0;
+}

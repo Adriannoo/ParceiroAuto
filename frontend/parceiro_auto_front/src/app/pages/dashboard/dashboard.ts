@@ -10,6 +10,8 @@ import { RecurringTransaction, Transaction, TransactionCategory } from '../trans
 import { CurrentCompanyService } from '../../services/current-company.service';
 import { sumMoney } from '../../shared/money';
 import { CashForecast } from './cash-forecast/cash-forecast';
+import { FreeBalance } from './free-balance/free-balance';
+import { QuickEntry } from './quick-entry/quick-entry';
 
 interface MonthlyBar {
   label: string;
@@ -27,7 +29,7 @@ interface CategorySlice {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, CashForecast],
+  imports: [RouterLink, CashForecast, FreeBalance, QuickEntry],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -47,6 +49,10 @@ export class Dashboard implements OnInit {
 
   companyId = this.currentCompanyService.currentCompanyId;
 
+  /** Sobe a cada lancamento feito pelo painel: recarrega os cards sem piscar a tela. */
+  version = signal(0);
+  private loadedCompanyId: number | null = null;
+
   today = new Date().toLocaleDateString('pt-BR', {
     day: 'numeric',
     month: 'long',
@@ -59,14 +65,19 @@ export class Dashboard implements OnInit {
   constructor() {
     effect(onCleanup => {
       const companyId = this.companyId();
+      this.version();
       untracked(() => {
+        const refreshing = companyId !== null && companyId === this.loadedCompanyId;
+        this.loadedCompanyId = companyId;
         this.error.set(null);
-        this.all.set([]);
-        this.categories.set([]);
-        this.recurring.set([]);
+        if (!refreshing) {
+          this.all.set([]);
+          this.categories.set([]);
+          this.recurring.set([]);
+        }
         this.loading.set(false);
         if (!companyId) return;
-        this.loading.set(true);
+        this.loading.set(!refreshing);
         const subscription = forkJoin({
           transactions: this.transactionService.listByCompany(companyId),
           categories: this.categoryService.listCategoriesByCompany(companyId, true),
@@ -87,6 +98,10 @@ export class Dashboard implements OnInit {
         onCleanup(() => subscription.unsubscribe());
       });
     });
+  }
+
+  refresh(): void {
+    this.version.update(value => value + 1);
   }
 
   transactions = computed(() => {

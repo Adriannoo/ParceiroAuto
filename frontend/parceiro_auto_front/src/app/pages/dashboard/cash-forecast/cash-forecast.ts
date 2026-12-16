@@ -21,6 +21,8 @@ export class CashForecast {
   private service = inject(CashForecastService);
 
   companyId = input.required<number>();
+  /** Muda quando o painel lanca algo: recalcula. */
+  refresh = input(0);
 
   readonly width = 400;
   readonly height = 120;
@@ -61,6 +63,7 @@ export class CashForecast {
   constructor() {
     effect(onCleanup => {
       const companyId = this.companyId();
+      this.refresh();
       untracked(() => {
         this.loading.set(true);
         this.error.set(null);

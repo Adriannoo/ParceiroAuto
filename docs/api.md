@@ -65,6 +65,14 @@ Todas as rotas abaixo comecam com `/api`. Valores entre chaves devem ser substit
 | Recorrencias | `PUT /recurrence-rules/{id}` / `DELETE /recurrence-rules/{id}` | Editar ou encerrar regra |
 | Previsao | `GET /cash-forecast/company/{companyId}?days=90` | Saldo previsto por conta, dia a dia, com o primeiro dia negativo; `days` de 1 a 365 |
 | Previsao | `GET /cash-forecast/company/{companyId}/generated?days=7` | Ultimos lancamentos criados pela recorrencia (ate 5) |
+| Imposto | `GET /tax-settings/company/{companyId}` | Como a empresa paga o DAS; sem cadastro devolve `configured=false` e o modo sugerido pelo regime |
+| Imposto | `PUT /tax-settings/company/{companyId}` | `mode` FIXO (valor mensal, MEI) ou PERCENTUAL (aliquota sobre as entradas, Simples), `amount` e `dueDay` de 1 a 28 |
+| Imposto | `POST /tax-settings/company/{companyId}/paid?competence=2026-11` | Marca o DAS do mes (e os anteriores) como pago |
+| Saldo livre | `GET /free-balance/company/{companyId}` | Saldo das contas, DAS guardado, saldo livre e o menor saldo livre em 90 dias |
+| Saldo livre | `POST /free-balance/company/{companyId}/simulate` | `{ value, date }`: se o gasto cabe, o pior dia e, se nao cabe, o primeiro dia em que cabe. Nada e lancado |
+| Uma linha | `POST /quick-entry/company/{companyId}/parse` | `{ text }`: rascunho com valor, data, tipo, metodo, conta e categoria (do historico). Lista o que falta em `missing` |
+| Conferencia | `POST /account-check/company/{companyId}/accounts/{accountId}/reconcile` | `{ realBalance }`: diferenca e pistas (recorrencia faltando, duplicado, tipo trocado, lancamento a conferir) |
+| Conferencia | `POST /account-check/company/{companyId}/accounts/{accountId}/statement` | `{ text }` com OFX ou linhas `data;descricao;valor`: marca o que ja esta lancado (mesmo valor e tipo, ate 2 dias) e sugere categoria para o resto |
 
 ## Exemplo de movimentacao
 

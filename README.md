@@ -226,6 +226,10 @@ Escolha uma operação, clique em **Try it out**, preencha os dados e use **Exec
 | `/api/transaction-categories` | Cadastro, listagem de categorias ativas, atualização e inativação. |
 | `/api/recurrence-rules` | Consulta das próximas recorrências, edição e encerramento das regras. |
 | `/api/cash-forecast` | Saldo previsto por conta, dia a dia, com o primeiro dia negativo, e lançamentos gerados pela recorrência. |
+| `/api/tax-settings` | Como a empresa paga o DAS (valor fixo do MEI ou % do Simples) e marcação do mês pago. |
+| `/api/free-balance` | Saldo livre (saldo menos o DAS guardado) e simulação "posso gastar?". |
+| `/api/quick-entry` | Transforma uma frase ("gasolina 120 ontem itaú") em rascunho de lançamento. |
+| `/api/account-check` | Conferência da conta: saldo real contra o do sistema, com pistas, e extrato OFX ou texto casado com os lançamentos. |
 
 O [guia da API](docs/api.md) reúne as rotas, exemplos e regras de uso do backend.
 

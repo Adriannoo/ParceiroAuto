@@ -1,0 +1,66 @@
+$verde: #1d9e75;
+$vermelho: #d1524a;
+$texto-fraco: #6b7280;
+
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.panel {
+  background-color: #ffffff;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.line {
+  display: flex;
+  gap: 8px;
+}
+
+.draft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  align-items: center;
+}
+
+.chip {
+  font-size: 0.75rem;
+  padding: 3px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 99px;
+
+  &.income {
+    color: $verde;
+    border-color: $verde;
+  }
+
+  &.expense {
+    color: $vermelho;
+    border-color: $vermelho;
+  }
+
+  &.missing {
+    color: $vermelho;
+    border-style: dashed;
+  }
+}
+
+.category {
+  width: auto;
+  font-size: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ok {
+  color: $verde;
+  margin: 10px 0 0;
+}

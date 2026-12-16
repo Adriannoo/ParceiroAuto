@@ -57,6 +57,7 @@ erDiagram
     transaction ||--o| recurrence_rule : "pode repetir"
     recurrence_rule ||--o{ recurrence_execution : "gerou"
     transaction |o--o| recurrence_execution : "lançamento gerado"
+    company ||--o| tax_setting : "paga o DAS"
 
     app_user {
         bigint id PK
@@ -118,6 +119,14 @@ erDiagram
         bigint fk_id_transaction FK "nulo se o lançamento for apagado"
         timestamp created_at
     }
+    tax_setting {
+        bigint id PK
+        bigint fk_id_company FK "único, apaga em cascata"
+        varchar mode "FIXO ou PERCENTUAL"
+        decimal amount "reais ou alíquota"
+        int due_day "1 a 28"
+        date paid_through "último mês pago"
+    }
 ```
 
 ## Recorrência automática e previsão de saldo
@@ -150,6 +159,19 @@ sequenceDiagram
     end
     Note over JOB,SVC: erro em uma regra: rollback dela e o laço continua
 ```
+
+## Ferramentas do dono: saldo livre, uma linha e conferência
+
+Quatro recursos pensados para o dono que cuida sozinho do caixa. Todos são cálculos puros (sem banco, sem relógio), testados à parte, com um serviço fino que só busca os dados:
+
+| Recurso | Cálculo puro | O que faz |
+|---|---|---|
+| Cofrinho do imposto | `TaxReserve` | Cada mês gera um DAS que vence no mês seguinte: valor fixo (MEI) ou alíquota sobre as entradas lançadas e previstas (Simples). O DAS fica guardado desde o primeiro dia do mês até ser marcado como pago ou vencer. |
+| Saldo livre e "posso gastar?" | `FreeBalance` | Soma a previsão de todas as contas e tira o DAS guardado. A simulação subtrai o gasto a partir do dia escolhido; se o saldo livre ficar negativo, procura o primeiro dia em que o mínimo dali em diante aguenta o gasto. |
+| Lançamento de uma linha | `QuickEntry` | Lê valor, data (hoje, ontem, dia 5, 10/12), tipo, método e conta das palavras. Categoria, conta e método que faltarem vêm do lançamento mais comum com a mesma palavra-chave. Só monta o rascunho: quem salva é a rota normal de movimentações. |
+| Conferência da conta | `Reconciliation`, `Statement` | Pelo saldo real, aponta recorrência faltando, duplicado, tipo trocado ou lançamento a conferir. Pelo extrato (OFX ou texto), casa cada linha com um lançamento de mesmo tipo e valor até 2 dias de diferença e sugere a categoria do resto. |
+
+Nenhuma dessas rotas altera dados, a não ser salvar o DAS e marcar um mês como pago. Uma conta de outra empresa responde 404, como se não existisse.
 
 ## Autenticação com JWT
 

@@ -27,6 +27,8 @@
   </div>
 } @else {
 
+  <app-quick-entry [companyId]="companyId()!" (saved)="refresh()" />
+
   <section class="metrics">
     <div class="metric">
       <span class="metric-label">Receita do mês</span>
@@ -59,7 +61,9 @@
     </div>
   </section>
 
-  <app-cash-forecast [companyId]="companyId()!" />
+  <app-free-balance [companyId]="companyId()!" [refresh]="version()" />
+
+  <app-cash-forecast [companyId]="companyId()!" [refresh]="version()" />
 
   <section class="columns">
     <article class="panel">

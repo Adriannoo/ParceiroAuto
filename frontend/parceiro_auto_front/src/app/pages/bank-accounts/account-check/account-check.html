@@ -1,0 +1,94 @@
+<header class="header">
+  <div>
+    <a routerLink="/bank-accounts" class="back">← Contas bancárias</a>
+    <h1>Conferir {{ account()?.bankName ?? 'conta' }}</h1>
+    @if (account(); as a) {
+      <p class="sub">Saldo no sistema: <strong>{{ brl(a.balance) }}</strong></p>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <div class="alert alert-danger">{{ error() }}</div>
+}
+
+<section class="panel">
+  <h2>1. Bater o saldo</h2>
+  <p class="hint">Abra o app do banco e digite o saldo de agora. O sistema procura o que explica a diferença.</p>
+  <form class="row-inline" (submit)="$event.preventDefault(); reconcile()">
+    <label>
+      Saldo no banco (R$)
+      <input class="form-control form-control-sm" inputmode="decimal" placeholder="4.320,15"
+        [value]="realBalance()" (input)="realBalance.set(text($event))" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-sm">Conferir</button>
+  </form>
+
+  @if (result(); as r) {
+    @if (r.difference === 0) {
+      <p class="answer ok">Bateu. O sistema está igual ao banco.</p>
+    } @else {
+      <p class="answer no">
+        Diferença de <strong>{{ brl(r.difference < 0 ? -r.difference : r.difference) }}</strong>:
+        {{ r.difference < 0 ? 'o banco tem menos que o sistema.' : 'o banco tem mais que o sistema.' }}
+      </p>
+      @if (r.hints.length) {
+        <ul class="hints">
+          @for (hint of r.hints; track $index) {
+            <li>
+              <span>{{ hintText(hint) }}</span>
+              @if (hint.transactionId) {
+                <a [routerLink]="['/transactions', hint.transactionId, 'edit']" class="btn btn-link btn-sm">Abrir</a>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">Nenhuma pista pelo valor. Cole o extrato abaixo para achar o que falta.</p>
+      }
+    }
+  }
+</section>
+
+<section class="panel">
+  <h2>2. Extrato que se encaixa</h2>
+  <p class="hint">Envie o arquivo OFX do banco (ou cole linhas "data;descrição;valor"). O que já está lançado some; só sobra o que falta.</p>
+  <div class="row-inline">
+    <input type="file" class="form-control form-control-sm file" accept=".ofx,.csv,.txt" aria-label="Arquivo do extrato"
+      (change)="loadFile($event)" />
+  </div>
+  <textarea class="form-control form-control-sm mt-2" rows="4" aria-label="Extrato"
+    placeholder="05/12/2026;PIX ENVIADO POSTO SHELL;-120,00"
+    [value]="statementText()" (input)="statementText.set(text($event))"></textarea>
+  <button type="button" class="btn btn-primary btn-sm mt-2" [disabled]="busy() || !statementText().trim()"
+    (click)="matchStatement()">Conferir extrato</button>
+
+  @if (read()) {
+    <p class="answer ok">{{ found() }} de {{ read() }} linhas já estavam lançadas. Faltam {{ pending().length }}.</p>
+    <ul class="rows">
+      @for (row of pending(); track row.key) {
+        <li [class.done]="row.state !== 'pendente'">
+          <span class="date-pill">{{ dayMonth(row.date) }}</span>
+          <span class="info">{{ row.description }}</span>
+          <span class="value" [class.income]="row.type === 'ENTRADA'" [class.expense]="row.type === 'SAIDA'">
+            {{ row.type === 'ENTRADA' ? '+' : '−' }} {{ brl(row.value) }}
+          </span>
+          @if (row.state === 'pendente') {
+            <select class="form-select form-select-sm category" aria-label="Categoria"
+              (change)="chooseCategory(row, $any($event.target).value)">
+              <option value="" [selected]="row.categoryId === null">Categoria</option>
+              @for (category of optionsFor(row); track category.id) {
+                <option [value]="category.id" [selected]="category.id === row.categoryId">{{ category.name }}</option>
+              }
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="row.categoryId === null"
+              (click)="launch(row)">Lançar</button>
+            <button type="button" class="btn btn-link btn-sm" (click)="ignore(row)">Ignorar</button>
+          } @else {
+            <span class="state">{{ row.state === 'lancado' ? 'lançado' : 'ignorado' }}</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
