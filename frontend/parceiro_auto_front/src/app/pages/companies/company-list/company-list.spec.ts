@@ -43,7 +43,8 @@ describe('Exclusao de empresas', () => {
     const fixture = TestBed.createComponent(CompanyList);
     const component = fixture.componentInstance;
     component.openConfirmation(company);
-    await Promise.all([component.confirmDeletion(), component.confirmDeletion()]);
+    component.confirmDeletion();
+    component.confirmDeletion();
     expect(service.delete).toHaveBeenCalledTimes(1);
     component.closeConfirmation();
     expect(component.companyToDelete()).toBe(company);
@@ -58,13 +59,13 @@ describe('Exclusao de empresas', () => {
   it('mantem o modal e permite nova tentativa quando a API recusa', async () => {
     const component = TestBed.createComponent(CompanyList).componentInstance;
     component.openConfirmation(company);
-    await component.confirmDeletion();
+    component.confirmDeletion();
     deletion.error({ status: 409 });
     expect(component.companyToDelete()).toBe(company);
     expect(component.deleting()).toBe(false);
     expect(TestBed.inject(ToastService).current()?.tone).toBe('error');
     deletion = new Subject<void>();
-    await component.confirmDeletion();
+    component.confirmDeletion();
     expect(service.delete).toHaveBeenCalledTimes(2);
     deletion.complete();
   });

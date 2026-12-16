@@ -134,7 +134,7 @@ export class CompanyList implements OnInit {
     this.companyToDelete.set(null);
   }
 
-  async confirmDeletion(): Promise<void> {
+  confirmDeletion(): void {
     const company = this.companyToDelete();
 
     if (!company || this.deleting()) {

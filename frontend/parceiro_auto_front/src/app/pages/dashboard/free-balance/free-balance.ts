@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { OwnerToolsService } from '../../owner-tools/owner-tools.service';
 import { FreeBalance as FreeBalanceData, SpendAnswer, TaxMode, TaxSetting } from '../../owner-tools/owner-tools.model';
 import { brl, dayMonth, monthName, todayIso } from '../../../shared/format';
@@ -48,6 +48,8 @@ export class FreeBalance {
   private frame = 0;
   private tickTimer: ReturnType<typeof setTimeout> | undefined;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private loadSubscription?: Subscription;
+  private loadedCompanyId: number | null = null;
 
   readonly brl = brl;
   readonly dayMonth = dayMonth;
@@ -91,9 +93,14 @@ export class FreeBalance {
     effect(() => {
       const companyId = this.companyId();
       this.refresh();
-      untracked(() => this.load(companyId));
+      untracked(() => {
+        // Outra empresa: começa do zero, sem contar de um saldo para o outro.
+        if (companyId !== this.loadedCompanyId) this.resetFor(companyId);
+        this.load(companyId);
+      });
     });
     this.destroyRef.onDestroy(() => {
+      this.loadSubscription?.unsubscribe();
       cancelAnimationFrame(this.frame);
       clearTimeout(this.tickTimer);
       clearTimeout(this.settleTimer);
@@ -132,10 +139,23 @@ export class FreeBalance {
     }, COUNT_MS + 100);
   }
 
+  private resetFor(companyId: number): void {
+    this.loadedCompanyId = companyId;
+    cancelAnimationFrame(this.frame);
+    clearTimeout(this.settleTimer);
+    this.summary.set(null);
+    this.shown.set(null);
+    this.delta.set(null);
+    this.answer.set(null);
+    this.paying.set(null);
+  }
+
   load(companyId = this.companyId()): void {
+    // Só a resposta mais nova vale: a anterior (de outra empresa ou recarga) é descartada.
+    this.loadSubscription?.unsubscribe();
     this.loading.set(true);
     this.error.set(null);
-    forkJoin({ summary: this.service.freeBalance(companyId), setting: this.service.taxSetting(companyId) })
+    this.loadSubscription = forkJoin({ summary: this.service.freeBalance(companyId), setting: this.service.taxSetting(companyId) })
       .subscribe({
         next: ({ summary, setting }) => {
           this.present(this.summary(), summary);

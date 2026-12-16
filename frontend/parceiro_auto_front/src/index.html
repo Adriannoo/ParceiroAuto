@@ -11,6 +11,8 @@
     (function () {
       var t = 'dark', z = 'md';
       try { t = localStorage.getItem('theme') || 'dark'; z = localStorage.getItem('text-size') || 'md'; } catch (e) {}
+      if (t !== 'light' && t !== 'system') t = 'dark';
+      if (z !== 'lg') z = 'md';
       if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.dataset.theme = t;
       document.documentElement.dataset.bsTheme = t;

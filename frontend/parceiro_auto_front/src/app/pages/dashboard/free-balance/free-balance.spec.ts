@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { FreeBalance, parseMoney } from './free-balance';
 import { OwnerToolsService } from '../../owner-tools/owner-tools.service';
 import { FreeBalance as FreeBalanceData, TaxSetting } from '../../owner-tools/owner-tools.model';
@@ -90,6 +90,25 @@ describe('FreeBalance', () => {
       raf.mockRestore();
       window.matchMedia = original;
     }
+  });
+
+  it('trocando de empresa, a resposta antiga não sobrescreve a nova nem conta entre empresas', async () => {
+    const element = await render();
+    const slow = new Subject<FreeBalanceData>();
+    service['freeBalance'] = vi.fn((id: number) => (id === 8 ? slow : of({ ...summary, freeBalance: 900 })));
+
+    fixture.componentRef.setInput('companyId', 8);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.summary()).toBeNull();
+    fixture.componentRef.setInput('companyId', 9);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    slow.next({ ...summary, freeBalance: 111 });
+    slow.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.heroParts().int).toBe('900');
+    expect(element.querySelector('.delta')).toBeNull();
   });
 
   it('marca o DAS como pago e recarrega', async () => {

@@ -7,7 +7,6 @@ import { Company } from '../companies/company.model';
 import { CompanyService } from '../companies/company.service';
 import { CurrentCompanyService } from '../../services/current-company.service';
 import {
-  PAYMENT_METHODS,
   Transaction,
   TransactionCategory,
   TransactionType,

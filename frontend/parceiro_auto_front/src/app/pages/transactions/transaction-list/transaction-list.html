@@ -118,7 +118,7 @@
           </thead>
           <tbody>
             @for (m of recentTransactions(); track m.id) {
-              <tr [class.leaving]="leavingId() === m.id">
+              <tr [class.leaving]="leaving().has(m.id)">
                 <td class="text-nowrap date"><span class="full">{{ formatDate(m.date) }}</span><span class="short">{{ formatDate(m.date).slice(0, 5) }}</span></td>
                 <td>
                   <span class="description">{{ m.description }}</span>
@@ -131,7 +131,7 @@
                 <td class="text-end text-nowrap col-mv">{{ m.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(m.value) }}</td>
                 <td class="text-end text-nowrap act">
                   <a [routerLink]="[m.id, 'edit']" class="link">Editar</a>
-                  <button type="button" class="link neg" (click)="openConfirmation(m)">Excluir</button>
+                  <button type="button" class="link neg" [disabled]="leaving().has(m.id)" (click)="openConfirmation(m)">Excluir</button>
                 </td>
               </tr>
             }
@@ -201,14 +201,16 @@
 }
 
 @if (transactionToDelete(); as m) {
-  <app-dialog title="Excluir movimentação" (closed)="closeConfirmation()">
+  <app-dialog title="Excluir lançamento" [busy]="deleting()" (closed)="closeConfirmation()">
     <p class="mb-0">
       Excluir <strong>{{ m.description }}</strong> no valor de {{ formatCurrency(m.value) }}?
       Essa ação não pode ser desfeita.
     </p>
     <div class="pa-dialog-actions">
-      <button type="button" class="link" (click)="closeConfirmation()">Cancelar</button>
-      <button type="button" class="btn btn-danger" (click)="confirmDeletion()">Excluir</button>
+      <button type="button" class="link" [disabled]="deleting()" (click)="closeConfirmation()">Cancelar</button>
+      <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="confirmDeletion()">
+        {{ deleting() ? 'Excluindo…' : 'Excluir' }}
+      </button>
     </div>
   </app-dialog>
 }

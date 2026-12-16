@@ -8,6 +8,8 @@ export interface Toast {
   tone: ToastTone;
 }
 
+const DURATION_MS: Record<ToastTone, number> = { info: 6000, error: 10000 };
+
 /** Aviso curto no rodapé da tela: confirma uma ação ou explica uma falha, sem bloquear. */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -15,10 +17,20 @@ export class ToastService {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private nextId = 0;
 
-  show(text: string, tone: ToastTone = 'info', durationMs = 6000): void {
-    clearTimeout(this.timer);
+  show(text: string, tone: ToastTone = 'info'): void {
     this.current.set({ id: ++this.nextId, text, tone });
-    this.timer = setTimeout(() => this.dismiss(), durationMs);
+    this.resume();
+  }
+
+  /** Enquanto a pessoa lê (mouse em cima ou foco no aviso), ele não some. */
+  pause(): void {
+    clearTimeout(this.timer);
+  }
+
+  resume(): void {
+    const toast = this.current();
+    clearTimeout(this.timer);
+    if (toast) this.timer = setTimeout(() => this.dismiss(), DURATION_MS[toast.tone]);
   }
 
   dismiss(): void {

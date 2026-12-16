@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, effect, untracked, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, untracked, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
@@ -23,6 +23,7 @@ type TypeFilter = 'all' | TransactionType;
 
 import { Dialog } from '../../../shared/dialog/dialog';
 import { LEAVE_MS, prefersReducedMotion } from '../../../shared/motion';
+import { ToastService } from '../../../shared/toast/toast.service';
 @Component({
   selector: 'app-transaction-list',
   imports: [FormsModule, ReactiveFormsModule, RouterLink, Dialog],
@@ -31,6 +32,9 @@ import { LEAVE_MS, prefersReducedMotion } from '../../../shared/motion';
 })
 export class TransactionList implements OnInit {
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
+  private leaveTimers = new Set<ReturnType<typeof setTimeout>>();
   private transactionService = inject(TransactionService);
   private recurrenceService = inject(RecurrenceRuleService);
   private categoryService = inject(TransactionCategoryService);
@@ -56,8 +60,10 @@ export class TransactionList implements OnInit {
   error = signal<string | null>(null);
 
   transactionToDelete = signal<Transaction | null>(null);
-  /** Lançamento excluído que está saindo da tabela. */
-  leavingId = signal<number | null>(null);
+  /** Lançamentos excluídos que estão saindo da tabela. */
+  leaving = signal<ReadonlySet<number>>(new Set());
+  /** Exclusão em andamento: trava o botão contra duplo clique. */
+  deleting = signal(false);
   recurrenceToEdit = signal<RecurringTransaction | null>(null);
   recurrenceToDelete = signal<RecurringTransaction | null>(null);
 
@@ -88,6 +94,8 @@ export class TransactionList implements OnInit {
   recentTransactions = computed(() => this.filtered().slice(0, 10));
 
   constructor() {
+    // Saiu da tela no meio da saída da linha: nada de HTTP depois.
+    this.destroyRef.onDestroy(() => this.leaveTimers.forEach((timer) => clearTimeout(timer)));
     effect(onCleanup => {
       this.companyId();
       untracked(() => {
@@ -209,33 +217,43 @@ export class TransactionList implements OnInit {
   }
 
   closeConfirmation(): void {
+    if (this.deleting()) return;
     this.transactionToDelete.set(null);
   }
 
   confirmDeletion(): void {
     const transaction = this.transactionToDelete();
 
-    if (!transaction || transaction.companyId !== this.companyId()) {
+    if (!transaction || this.deleting() || transaction.companyId !== this.companyId()) {
       return;
     }
 
+    this.deleting.set(true);
     this.transactionService.delete(transaction.id).subscribe({
       next: () => {
+        this.deleting.set(false);
         this.closeConfirmation();
         // Tira só a linha excluída, sem esvaziar a tabela; antes, ela sai pela esquerda.
         const remove = () => {
           this.transactions.update((list) => list.filter((item) => item.id !== transaction.id));
-          this.leavingId.set(null);
+          this.leaving.update((ids) => without(ids, transaction.id));
           this.loadRecurring();
         };
         if (prefersReducedMotion()) {
           remove();
           return;
         }
-        this.leavingId.set(transaction.id);
-        setTimeout(remove, LEAVE_MS);
+        this.leaving.update((ids) => new Set(ids).add(transaction.id));
+        const timer = setTimeout(() => {
+          this.leaveTimers.delete(timer);
+          remove();
+        }, LEAVE_MS);
+        this.leaveTimers.add(timer);
       },
-      error: () => this.error.set('Não foi possível excluir o lançamento. Tente novamente.'),
+      error: () => {
+        this.deleting.set(false);
+        this.toast.show('Não foi possível excluir o lançamento. Tente novamente.', 'error');
+      },
     });
   }
 
@@ -323,4 +341,10 @@ export class TransactionList implements OnInit {
       },
     });
   }
+}
+
+function without(ids: ReadonlySet<number>, id: number): ReadonlySet<number> {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }

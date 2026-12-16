@@ -8,6 +8,8 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { ToastOutlet } from '../toast/toast';
+import { dialogClosed, dialogOpened } from './dialog-state';
 
 let nextId = 0;
 
@@ -18,6 +20,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-dialog',
+  imports: [ToastOutlet],
   templateUrl: './dialog.html',
   styleUrl: './dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,14 +36,20 @@ export class Dialog implements OnDestroy {
   protected readonly titleId = `dialog-title-${++nextId}`;
   private dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private trigger = document.activeElement as HTMLElement | null;
+  private destroyed = false;
+  /** O clique fora só vale se o botão também desceu fora da caixa (arrastar seleção não fecha). */
+  private pressedOnBackdrop = false;
 
   constructor() {
     afterNextRender(() => {
       const dialog = this.dialog().nativeElement;
-      document.documentElement.classList.add('dialog-open');
+      dialogOpened();
       dialog.showModal?.();
-      const field = dialog.querySelector<HTMLElement>('[autofocus], input, select, textarea');
-      (field ?? dialog.querySelector<HTMLElement>('.btn-close'))?.focus();
+      const target =
+        dialog.querySelector<HTMLElement>('[autofocus]') ??
+        dialog.querySelector<HTMLElement>('input, select, textarea') ??
+        dialog.querySelector<HTMLElement>('.btn-close');
+      target?.focus();
     });
   }
 
@@ -54,13 +63,33 @@ export class Dialog implements OnDestroy {
     this.requestClose();
   }
 
+  /**
+   * O navegador pode fechar a janela sem esperar (Esc repetido no Chrome).
+   * Enquanto salva, ela volta; fora disso, conta como pedido de fechar.
+   */
+  protected onClose(): void {
+    if (this.destroyed) return;
+    if (this.busy()) {
+      this.dialog().nativeElement.showModal?.();
+      return;
+    }
+    this.closed.emit();
+  }
+
+  protected onPointerDown(event: MouseEvent): void {
+    this.pressedOnBackdrop = event.target === this.dialog().nativeElement;
+  }
+
   /** Clique no escurecido (fora da caixa) conta como fechar. */
   protected onClick(event: MouseEvent): void {
-    if (event.target === this.dialog().nativeElement) this.requestClose();
+    const onBackdrop = event.target === this.dialog().nativeElement && this.pressedOnBackdrop;
+    this.pressedOnBackdrop = false;
+    if (onBackdrop) this.requestClose();
   }
 
   ngOnDestroy(): void {
-    document.documentElement.classList.remove('dialog-open');
+    this.destroyed = true;
+    dialogClosed();
     const dialog = this.dialog().nativeElement;
     if (dialog.open) dialog.close?.();
     if (this.trigger?.isConnected) this.trigger.focus();

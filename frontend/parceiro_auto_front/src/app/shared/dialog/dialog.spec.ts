@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Dialog } from './dialog';
+import { ToastService } from '../toast/toast.service';
 
 @Component({
   imports: [Dialog],
@@ -54,9 +55,63 @@ describe('Dialog', () => {
     opener.click();
     fixture.detectChanges();
     await fixture.whenStable();
+    // Arrastar uma seleção de dentro para fora não fecha.
+    const field = document.createElement('input');
+    dialog()!.querySelector('.box')!.appendChild(field);
+    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    dialog()!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(dialog()).not.toBeNull();
+
+    dialog()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     dialog()!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     fixture.detectChanges();
     expect(dialog()).toBeNull();
+  });
+
+  it('o navegador fechando sozinho enquanto salva reabre; fora disso, fecha', async () => {
+    const { fixture, dialog } = await setup();
+    const native = dialog()!;
+    const reopen = vi.fn();
+    native.showModal = reopen;
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+
+    native.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(reopen).toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+
+    fixture.componentInstance.busy.set(false);
+    fixture.detectChanges();
+    native.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+  });
+
+  it('com duas janelas, a página só destrava quando a última fecha', async () => {
+    const { fixture } = await setup();
+    const second = TestBed.createComponent(Host);
+    second.componentInstance.open.set(true);
+    second.detectChanges();
+    await second.whenStable();
+
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(document.documentElement.classList.contains('dialog-open')).toBe(true);
+
+    second.componentInstance.open.set(false);
+    second.detectChanges();
+    expect(document.documentElement.classList.contains('dialog-open')).toBe(false);
+  });
+
+  it('mostra o aviso dentro da janela, porque a página atrás fica inerte', async () => {
+    const { fixture, dialog } = await setup();
+    TestBed.inject(ToastService).show('Não foi possível excluir.', 'error');
+    fixture.detectChanges();
+
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível excluir.');
+    TestBed.inject(ToastService).dismiss();
   });
 
   it('não fecha enquanto salva', async () => {

@@ -189,6 +189,25 @@ describe('Contexto operacional e contratos frontend-backend', () => {
     expect(fixture.componentInstance.recurring()).toEqual([]);
   });
 
+  it('excluir lancamento trava duplo clique e tira so a linha, sem recarregar a lista', () => {
+    const fixture = open(TransactionList);
+    flush('/companies', []);
+    list(1);
+    const component = fixture.componentInstance;
+    component.openConfirmation(component.recentTransactions()[0]);
+    component.confirmDeletion();
+    component.confirmDeletion();
+    const remove = http.expectOne(api + '/transactions/7');
+    expect(remove.request.method).toBe('DELETE');
+    component.closeConfirmation();
+    expect(component.transactionToDelete()).not.toBeNull();
+    remove.flush(null);
+    flush('/recurrence-rules/company/1', [recurrence(1)]);
+    expect(component.recentTransactions()).toEqual([]);
+    expect(component.deleting()).toBe(false);
+    http.expectNone(api + '/transactions/company/1');
+  });
+
   it('lista operacional segue sidebar e permite editar/encerrar recorrencia', () => {
     const fixture = open(TransactionList);
     flush('/companies', []);
