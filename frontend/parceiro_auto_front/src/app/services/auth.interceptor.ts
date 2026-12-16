@@ -2,12 +2,14 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
+import { ToastService } from '../shared/toast/toast.service';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const toast = inject(ToastService);
   const isApi = request.url.startsWith(environment.apiUrl);
   const token = auth.getToken();
 
@@ -27,19 +29,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       if (isApi && error.status === 403) {
-        void import('sweetalert2').then(({ default: Swal }) => Swal.fire({
-          icon: 'warning',
-          title: 'Sem permissão',
-          text: error.error?.mensagem || 'Você não tem permissão para acessar este recurso.',
-        }));
+        toast.show(`Sem permissão. ${error.error?.mensagem || 'Você não tem acesso a este recurso.'}`, 'error');
       }
 
       if (isApi && error.status === 0 && !isLoginOrRegister) {
-        void import('sweetalert2').then(({ default: Swal }) => Swal.fire({
-          icon: 'error',
-          title: 'Servidor fora do ar',
-          text: 'Não foi possível conectar ao servidor. Tente novamente em instantes.',
-        }));
+        toast.show('Servidor fora do ar. Tente de novo em instantes.', 'error');
       }
 
       return throwError(() => error);

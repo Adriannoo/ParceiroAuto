@@ -13,6 +13,7 @@ import { CompanyCategories } from './pages/companies/company-categories/company-
 import { CompanyTransactions } from './pages/companies/company-transactions/company-transactions';
 import { BankAccountList } from './pages/bank-accounts/bank-account-list/bank-account-list';
 import { BankAccountForm } from './pages/bank-accounts/bank-account-form/bank-account-form';
+import { AccountCheck } from './pages/bank-accounts/account-check/account-check';
 
 import { TransactionList } from './pages/transactions/transaction-list/transaction-list';
 import { TransactionForm } from './pages/transactions/transaction-form/transaction-form';
@@ -59,10 +60,11 @@ export const routes: Routes = [
           { path: '', component: BankAccountList, title: 'Contas bancárias' },
           { path: 'new', component: BankAccountForm, title: 'Nova conta bancária' },
           { path: ':id/edit', component: BankAccountForm, title: 'Editar conta bancária' },
+          { path: ':id/check', component: AccountCheck, title: 'Conferir conta' },
           { path: '**', redirectTo: '' },
         ],
       },
-      { path: 'reports', component: Reports },
+      { path: 'reports', component: Reports, title: 'Relatórios' },
     ],
   },
 ];

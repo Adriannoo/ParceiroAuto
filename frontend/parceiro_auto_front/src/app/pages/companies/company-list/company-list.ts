@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CurrentCompanyService } from '../../../services/current-company.service';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { CompanyService } from '../company.service';
 import {
   Company,
@@ -14,15 +15,17 @@ import {
 type SortColumn = 'legalName' | 'cnpj' | 'taxRegime' | 'size' | 'city';
 type SortDirection = 'asc' | 'desc';
 
+import { Dialog } from '../../../shared/dialog/dialog';
 @Component({
   selector: 'app-company-list',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Dialog],
   templateUrl: './company-list.html',
   styleUrl: './company-list.scss',
 })
 export class CompanyList implements OnInit {
   private companyService = inject(CompanyService);
   private currentCompanyService = inject(CurrentCompanyService);
+  private toast = inject(ToastService);
 
   taxRegimes = TAX_REGIMES;
 
@@ -131,16 +134,10 @@ export class CompanyList implements OnInit {
     this.companyToDelete.set(null);
   }
 
-  async confirmDeletion(): Promise<void> {
+  confirmDeletion(): void {
     const company = this.companyToDelete();
 
     if (!company || this.deleting()) {
-      return;
-    }
-
-    // Carrega o alerta apenas quando a exclusao for utilizada.
-    const { default: Swal } = await import('sweetalert2');
-    if (this.deleting() || this.companyToDelete() !== company) {
       return;
     }
 
@@ -150,16 +147,11 @@ export class CompanyList implements OnInit {
         this.deleting.set(false);
         this.closeConfirmation();
         this.load();
-        void Swal.fire({ title: 'Empresa excluida', icon: 'success', confirmButtonText: 'OK' });
+        this.toast.show(`Empresa excluída: ${company.tradeName || company.legalName}.`);
       },
       error: () => {
         this.deleting.set(false);
-        void Swal.fire({
-          title: 'Nao foi possivel excluir',
-          text: 'Verifique os vinculos da empresa e tente novamente.',
-          icon: 'error',
-          confirmButtonText: 'OK',
-        });
+        this.toast.show('Não foi possível excluir. Confira se a empresa ainda tem contas ou lançamentos e tente de novo.', 'error');
       },
     });
   }

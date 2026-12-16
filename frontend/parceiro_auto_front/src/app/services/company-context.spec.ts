@@ -104,12 +104,12 @@ describe('Contexto operacional e contratos frontend-backend', () => {
   it('nao envia requests de formularios sem empresa atual', () => {
     const bank = open(BankAccountForm, null);
     bank.componentInstance.save();
-    expect(bank.componentInstance.error()).toContain('sidebar');
+    expect(bank.componentInstance.error()).toContain('alto da página');
     bank.destroy();
     const movement = open(TransactionForm, null);
     movement.componentInstance.save();
     movement.componentInstance.saveCategory();
-    expect(movement.componentInstance.error()).toContain('sidebar');
+    expect(movement.componentInstance.error()).toContain('alto da página');
     http.expectNone(() => true);
   });
 
@@ -170,7 +170,8 @@ describe('Contexto operacional e contratos frontend-backend', () => {
 
   it('dashboard recarrega metricas, categorias e proximas recorrencias ao trocar empresa', () => {
     const fixture = open(Dashboard);
-    flush('/companies', [{ id: 1, active: true }, { id: 2, active: true }]);
+    // A visão geral já trabalha só com a empresa atual: não busca a lista de empresas.
+    http.expectNone(api + '/companies');
     const old = http.expectOne(api + '/transactions/company/1');
     const oldCategories = http.expectOne(api + '/transaction-categories/company/1?includeInactive=true');
     const oldRecurring = http.expectOne(api + '/recurrence-rules/company/1/next?limit=3');
@@ -186,6 +187,25 @@ describe('Contexto operacional e contratos frontend-backend', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.accumulatedBalance()).toBe(0);
     expect(fixture.componentInstance.recurring()).toEqual([]);
+  });
+
+  it('excluir lancamento trava duplo clique e tira so a linha, sem recarregar a lista', () => {
+    const fixture = open(TransactionList);
+    flush('/companies', []);
+    list(1);
+    const component = fixture.componentInstance;
+    component.openConfirmation(component.recentTransactions()[0]);
+    component.confirmDeletion();
+    component.confirmDeletion();
+    const remove = http.expectOne(api + '/transactions/7');
+    expect(remove.request.method).toBe('DELETE');
+    component.closeConfirmation();
+    expect(component.transactionToDelete()).not.toBeNull();
+    remove.flush(null);
+    flush('/recurrence-rules/company/1', [recurrence(1)]);
+    expect(component.recentTransactions()).toEqual([]);
+    expect(component.deleting()).toBe(false);
+    http.expectNone(api + '/transactions/company/1');
   });
 
   it('lista operacional segue sidebar e permite editar/encerrar recorrencia', () => {
@@ -302,7 +322,7 @@ describe('Contexto operacional e contratos frontend-backend', () => {
 
   it('sem empresa nao consulta endpoints operacionais nem permite categorias', () => {
     const dashboard = open(Dashboard, null);
-    flush('/companies', []);
+    http.expectNone(api + '/companies');
     expect(dashboard.componentInstance.transactions()).toEqual([]);
     dashboard.destroy();
     const movements = open(TransactionList, null);
@@ -313,7 +333,7 @@ describe('Contexto operacional e contratos frontend-backend', () => {
     categories.componentInstance.openCreateModal('ENTRADA');
     categories.componentInstance.form.patchValue({ name: 'Vendas' });
     categories.componentInstance.saveCategory();
-    expect(categories.componentInstance.error()).toContain('sidebar');
+    expect(categories.componentInstance.error()).toContain('alto da página');
     http.expectNone(() => true);
   });
 

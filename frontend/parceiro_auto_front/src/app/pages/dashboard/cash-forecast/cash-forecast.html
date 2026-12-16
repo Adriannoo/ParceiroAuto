@@ -1,0 +1,81 @@
+<section class="forecast">
+  <article class="panel">
+    <div class="panel-header">
+      <h2>Próximos 90 dias</h2>
+      @if (accounts().length > 1) {
+        <select class="form-select account-select" aria-label="Conta da previsão"
+          [value]="selected()?.bankAccountId" (change)="selectAccount($any($event.target).value)">
+          @for (account of accounts(); track account.bankAccountId) {
+            <option [value]="account.bankAccountId">{{ account.bankName }}</option>
+          }
+        </select>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="text-muted inline-empty">Calculando previsão…</p>
+    } @else if (error()) {
+      <p class="text-danger inline-empty">{{ error() }}</p>
+    } @else if (!selected()) {
+      <p class="text-muted inline-empty">Cadastre uma conta bancária para ver a previsão.</p>
+    } @else {
+      @let account = selected()!;
+      @let geometry = chart()!;
+      <div class="chart-draw">
+        <svg class="forecast-chart" [attr.viewBox]="'-4 -6 ' + (width + 8) + ' ' + (height + 12)" role="img"
+          [attr.aria-label]="account.firstNegativeDate
+            ? 'Saldo previsto fica negativo em ' + date(account.firstNegativeDate)
+            : 'Saldo previsto fica positivo nos próximos 90 dias'">
+          <line class="zero" x1="0" [attr.y1]="geometry.zeroY" [attr.x2]="width" [attr.y2]="geometry.zeroY" />
+          <polyline class="line" [attr.points]="geometry.points" />
+          @if (geometry.marker) {
+            <circle class="marker" [attr.cx]="geometry.marker.x" [attr.cy]="geometry.marker.y" r="4" />
+          }
+        </svg>
+        <span class="veil" aria-hidden="true"></span>
+      </div>
+
+      @if (account.firstNegativeDate) {
+        <p class="forecast-alert">
+          <strong>{{ date(account.firstNegativeDate) }} o saldo fica em
+            {{ formatCurrency(negativeBalance()) }}.</strong>
+          @if (causes().length) {
+            Pesam mais:
+            @for (cause of causes(); track $index) {
+              {{ cause.description }} ({{ formatCurrency(cause.value) }}){{ $last ? '.' : ',' }}
+            }
+          }
+        </p>
+      } @else {
+        <p class="forecast-ok">
+          Sem saldo negativo previsto. Menor saldo: {{ formatCurrency(account.lowestBalance) }}
+          em {{ date(account.lowestBalanceDate) }}.
+        </p>
+      }
+      <p class="footer-note">Saldo atual da conta mais as recorrências ainda não lançadas.</p>
+    }
+  </article>
+
+  <article class="panel">
+    <h2 class="sub">Gerados pela recorrência nos últimos 7 dias</h2>
+    @if (generated().length === 0) {
+      <p class="text-muted inline-empty">Nenhum lançamento automático nos últimos 7 dias.</p>
+    } @else {
+      <ul class="generated">
+        @for (item of generated(); track item.transactionId) {
+          <li>
+            <span class="date-pill">{{ date(item.date) }}</span>
+            <span class="info">
+              <span>{{ item.description }}</span>
+              <small>{{ frequencyLabel(item) }} · automático</small>
+            </span>
+            <span class="value" [class.income]="item.type === 'ENTRADA'" [class.expense]="item.type === 'SAIDA'">
+              {{ item.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(item.value) }}
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    <p class="footer-note">Criados sozinhos às 02:00, sem duplicar se o job rodar de novo.</p>
+  </article>
+</section>

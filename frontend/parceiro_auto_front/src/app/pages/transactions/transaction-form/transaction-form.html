@@ -1,4 +1,4 @@
-﻿<h2 class="mb-4">{{ editing ? 'Editar movimentação' : 'Nova movimentação' }}</h2>
+﻿<h2 class="mb-4">{{ editing ? 'Editar lançamento' : 'Novo lançamento' }}</h2>
 
 <div class="card">
   <div class="card-body p-4">
@@ -171,10 +171,10 @@
         }
       </div>
 
-      <hr class="my-4" />
+      <div class="form-gap" aria-hidden="true"></div>
 
       <div class="d-flex flex-wrap gap-2 justify-content-end">
-        <a routerLink="/transactions" class="btn btn-light">Cancelar</a>
+        <a routerLink="/transactions" class="link">Cancelar</a>
         <button type="button" class="btn btn-outline-secondary" (click)="reset()">Limpar</button>
         <button type="submit" class="btn btn-primary" [disabled]="saving() || loadingOptions() || form.disabled">
           @if (saving()) {
@@ -188,55 +188,41 @@
 </div>
 
 @if (categoryModalOpen()) {
-  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" novalidate>
-          <div class="modal-header">
-            <h5 class="modal-title">Nova categoria</h5>
-            <button type="button" class="btn-close" [disabled]="savingCategory()" (click)="closeCategoryModal()"></button>
+  <app-dialog title="Nova categoria" [busy]="savingCategory()" (closed)="closeCategoryModal()">
+    <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" novalidate>
+      @if (categoryError()) {
+        <div class="alert alert-danger">{{ categoryError() }}</div>
+      }
+
+      <div class="mb-3">
+        <label class="form-label" for="categoryName">Nome da categoria</label>
+        <input
+          id="categoryName"
+          type="text"
+          class="form-control"
+          placeholder="Ex: Serviços, Peças, Impostos"
+          [class.is-invalid]="isCategoryInvalid('name')"
+          formControlName="name" />
+
+        @if (isCategoryInvalid('name')) {
+          <div class="invalid-feedback d-block">
+            Informe um nome com pelo menos 3 caracteres.
           </div>
-
-          <div class="modal-body">
-            @if (categoryError()) {
-              <div class="alert alert-danger">{{ categoryError() }}</div>
-            }
-
-            <div class="mb-3">
-              <label class="form-label" for="categoryName">Nome da categoria</label>
-              <input
-                id="categoryName"
-                type="text"
-                class="form-control"
-                placeholder="Ex: Serviços, Peças, Impostos"
-                [class.is-invalid]="isCategoryInvalid('name')"
-                formControlName="name" />
-
-              @if (isCategoryInvalid('name')) {
-                <div class="invalid-feedback d-block">
-                  Informe um nome com pelo menos 3 caracteres.
-                </div>
-              }
-            </div>
-
-            <div class="category-type-preview">
-              Tipo: <strong>{{ selectedType() === 'ENTRADA' ? 'Entrada' : 'Saída' }}</strong>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-light" [disabled]="savingCategory()" (click)="closeCategoryModal()">Cancelar</button>
-            <button type="submit" class="btn btn-primary" [disabled]="savingCategory()">
-              @if (savingCategory()) {
-                <span class="spinner-border spinner-border-sm me-2"></span>
-              }
-              Criar categoria
-            </button>
-          </div>
-        </form>
+        }
       </div>
-    </div>
-  </div>
 
-  <div class="modal-backdrop fade show"></div>
+      <div class="category-type-preview">
+        Tipo: <strong>{{ selectedType() === 'ENTRADA' ? 'Entrada' : 'Saída' }}</strong>
+      </div>
+      <div class="pa-dialog-actions">
+        <button type="button" class="link" [disabled]="savingCategory()" (click)="closeCategoryModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="savingCategory()">
+          @if (savingCategory()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+          }
+          Criar categoria
+        </button>
+      </div>
+    </form>
+  </app-dialog>
 }

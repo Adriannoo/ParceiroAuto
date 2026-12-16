@@ -55,6 +55,9 @@ erDiagram
     bank_account ||--o{ transaction : "movimenta"
     transaction_category ||--o{ transaction : "classifica"
     transaction ||--o| recurrence_rule : "pode repetir"
+    recurrence_rule ||--o{ recurrence_execution : "gerou"
+    transaction |o--o| recurrence_execution : "lançamento gerado"
+    company ||--o| tax_setting : "paga o DAS"
 
     app_user {
         bigint id PK
@@ -107,9 +110,68 @@ erDiagram
         varchar frequency "MONTHLY..."
         date start_date
         date end_date
-        date last_execution
+        date last_execution "cursor do job"
+    }
+    recurrence_execution {
+        bigint id PK
+        bigint fk_id_recurrence_rule FK "apaga em cascata"
+        date occurrence_date "único com a regra"
+        bigint fk_id_transaction FK "nulo se o lançamento for apagado"
+        timestamp created_at
+    }
+    tax_setting {
+        bigint id PK
+        bigint fk_id_company FK "único, apaga em cascata"
+        varchar mode "FIXO ou PERCENTUAL"
+        decimal amount "reais ou alíquota"
+        int due_day "1 a 28"
+        date paid_through "último mês pago"
     }
 ```
+
+## Recorrência automática e previsão de saldo
+
+Todo dia às 02:00 (fuso de São Paulo), e também quando a aplicação sobe, o `RecurrenceScheduler` transforma em lançamentos as ocorrências vencidas de cada regra. O dono não precisa lançar o aluguel todo mês.
+
+- **Sem duplicar:** cada ocorrência gerada fica em `recurrence_execution`, com chave única (regra, data). A linha da regra é travada (`SELECT ... FOR UPDATE`) durante o processamento, então duas execuções ao mesmo tempo processam a regra uma depois da outra.
+- **Sem ressuscitar:** se o dono apagar um lançamento gerado, o registro da ocorrência continua e ela não é criada de novo.
+- **Falha isolada:** cada regra roda na própria transação. Uma regra com categoria inativa fica com o cursor parado e é tentada de novo no dia seguinte, sem travar as outras.
+- **Atraso:** se o servidor ficou desligado, o job recupera os dias perdidos, no máximo 366 ocorrências por regra a cada execução.
+- **Fim do mês:** a ocorrência *n* é sempre `início + n períodos`, então uma regra do dia 31 cai em 28/02 e volta para 31/03.
+
+A previsão (`GET /api/cash-forecast/company/{id}?days=90`) parte do saldo atual de cada conta e soma as ocorrências ainda não lançadas, dia a dia. Ela devolve o primeiro dia negativo e o menor saldo do período. O cálculo é uma função pura (`CashForecast`), testada sem banco.
+
+```mermaid
+sequenceDiagram
+    participant JOB as RecurrenceScheduler
+    participant SVC as RecurrenceExecutionService
+    participant DB as PostgreSQL
+
+    JOB->>SVC: regras com cursor antes de hoje
+    loop cada regra, em transação própria
+        SVC->>DB: trava a regra (FOR UPDATE)
+        SVC->>SVC: ocorrências entre o cursor e hoje
+        alt ocorrência ainda não registrada
+            SVC->>DB: cria o lançamento e atualiza o saldo (@Version)
+            SVC->>DB: registra (regra, data) em recurrence_execution
+        end
+        SVC->>DB: cursor = hoje
+    end
+    Note over JOB,SVC: erro em uma regra: rollback dela e o laço continua
+```
+
+## Ferramentas do dono: saldo livre, uma linha e conferência
+
+Quatro recursos pensados para o dono que cuida sozinho do caixa. Todos são cálculos puros (sem banco, sem relógio), testados à parte, com um serviço fino que só busca os dados:
+
+| Recurso | Cálculo puro | O que faz |
+|---|---|---|
+| Cofrinho do imposto | `TaxReserve` | Cada mês gera um DAS que vence no mês seguinte: valor fixo (MEI) ou alíquota sobre as entradas lançadas e previstas (Simples). O DAS fica guardado desde o primeiro dia do mês até ser marcado como pago ou vencer. |
+| Saldo livre e "posso gastar?" | `FreeBalance` | Soma a previsão de todas as contas e tira o DAS guardado. A simulação subtrai o gasto a partir do dia escolhido; se o saldo livre ficar negativo, procura o primeiro dia em que o mínimo dali em diante aguenta o gasto. |
+| Lançamento de uma linha | `QuickEntry` | Lê valor, data (hoje, ontem, dia 5, 10/12), tipo, método e conta das palavras. Categoria, conta e método que faltarem vêm do lançamento mais comum com a mesma palavra-chave. Só monta o rascunho: quem salva é a rota normal de movimentações. |
+| Conferência da conta | `Reconciliation`, `Statement` | Pelo saldo real, aponta recorrência faltando, duplicado, tipo trocado ou lançamento a conferir. Pelo extrato (OFX ou texto), casa cada linha com um lançamento de mesmo tipo e valor até 2 dias de diferença e sugere a categoria do resto. |
+
+Nenhuma dessas rotas altera dados, a não ser salvar o DAS e marcar um mês como pago. Uma conta de outra empresa responde 404, como se não existisse.
 
 ## Autenticação com JWT
 

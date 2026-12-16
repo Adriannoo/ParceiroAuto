@@ -7,7 +7,6 @@ import { Company } from '../companies/company.model';
 import { CompanyService } from '../companies/company.service';
 import { CurrentCompanyService } from '../../services/current-company.service';
 import {
-  PAYMENT_METHODS,
   Transaction,
   TransactionCategory,
   TransactionType,
@@ -27,9 +26,10 @@ interface ReportColumn {
   value: (transaction: Transaction) => string;
 }
 
+import { Dialog } from '../../shared/dialog/dialog';
 @Component({
   selector: 'app-reports',
-  imports: [FormsModule],
+  imports: [FormsModule, Dialog],
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })

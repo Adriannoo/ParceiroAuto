@@ -16,9 +16,10 @@ import {
 import { TransactionService } from '../transaction.service';
 import { TransactionCategoryService } from '../transaction-category.service';
 
+import { Dialog } from '../../../shared/dialog/dialog';
 @Component({
   selector: 'app-transaction-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Dialog],
   templateUrl: './transaction-form.html',
   styleUrl: './transaction-form.scss',
 })
@@ -89,7 +90,7 @@ export class TransactionForm implements OnInit {
         this.loadingOptions.set(false);
         this.form.disable({ emitEvent: false });
         if (!companyId) {
-          this.error.set('Selecione uma empresa na sidebar ou cadastre uma empresa para continuar.');
+          this.error.set('Selecione uma empresa no alto da página ou cadastre uma empresa para continuar.');
           return;
         }
         this.error.set(null);
@@ -105,7 +106,7 @@ export class TransactionForm implements OnInit {
               if (this.companyId() !== companyId) return;
               if (transaction.companyId !== companyId) {
                 this.loadingOptions.set(false);
-                this.error.set('Esta movimentacao nao pertence a empresa atual. Selecione a empresa correta na sidebar.');
+                this.error.set('Esta movimentacao nao pertence a empresa atual. Selecione a empresa correta no alto da página.');
                 return;
               }
               this.loadedCompanyId = companyId;
@@ -261,7 +262,7 @@ export class TransactionForm implements OnInit {
 
     const companyId = this.companyId();
     if (!companyId) {
-      this.error.set('Selecione uma empresa na sidebar antes de salvar.');
+      this.error.set('Selecione uma empresa no alto da página antes de salvar.');
       return;
     }
     if (this.saving() || this.loadingOptions() || this.form.disabled || (this.editing && this.loadedCompanyId !== companyId)) {

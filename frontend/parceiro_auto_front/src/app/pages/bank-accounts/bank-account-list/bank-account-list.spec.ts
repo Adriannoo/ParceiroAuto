@@ -33,7 +33,8 @@ describe('BankAccountList', () => {
     const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr')!;
     expect(row.textContent).toContain('1.234,56');
     expect(row.querySelector('button')?.disabled).toBe(false);
-    row.querySelector<HTMLAnchorElement>('a')!.click();
+    expect(row.querySelector<HTMLAnchorElement>('a[href*="/check"]')?.getAttribute('href')).toBe('/2/check?companyId=1');
+    row.querySelector<HTMLAnchorElement>('a[href*="/edit"]')!.click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/2/edit?companyId=1');
   });

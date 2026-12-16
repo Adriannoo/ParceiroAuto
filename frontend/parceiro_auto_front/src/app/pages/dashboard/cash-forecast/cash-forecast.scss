@@ -1,0 +1,106 @@
+:host {
+  display: block;
+  margin-top: var(--space-10);
+}
+
+.account-select {
+  width: auto;
+  min-width: 180px;
+}
+
+/* A previsão é desenhada de hoje para o futuro: um véu na cor do fundo recua para a direita. */
+.chart-draw {
+  position: relative;
+}
+
+.veil {
+  position: absolute;
+  inset: -8px -8px -8px 0;
+  background: var(--bg);
+  transform: scaleX(0);
+  transform-origin: right;
+  pointer-events: none;
+  animation: unveil var(--dur-draw) var(--ease-out) both;
+}
+
+.forecast-chart .marker {
+  animation: fade var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--dur-draw) - 120ms);
+}
+
+@keyframes unveil {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+/* Gráfico de degraus: linha no azul, zero pontilhado, marca no pior dia */
+.forecast-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+
+  .zero {
+    stroke: var(--line-input);
+    stroke-width: 1;
+    stroke-dasharray: 2 5;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .marker {
+    fill: var(--neg);
+  }
+}
+
+.forecast-alert,
+.forecast-ok {
+  margin: var(--space-5) 0 0;
+  max-width: 60ch;
+  font-size: var(--text-lg);
+}
+
+.forecast-alert strong {
+  font-weight: 600;
+  color: var(--neg);
+}
+
+.sub {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-5);
+}
+
+/* Lista sem linhas: data, descrição, valor */
+.generated {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  row-gap: var(--space-4);
+
+  li {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+    align-items: baseline;
+  }
+
+  .info small {
+    display: block;
+    color: var(--text-2);
+    font-size: var(--text-sm);
+  }
+
+  .value {
+    text-align: right;
+    white-space: nowrap;
+  }
+}

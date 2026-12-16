@@ -1,0 +1,89 @@
+:host {
+  display: block;
+}
+
+.say {
+  margin-top: var(--space-10);
+}
+
+.say-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: end;
+}
+
+.say-input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 0 var(--space-2);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-input);
+  border-radius: 0;
+  font-size: var(--text-xl);
+  font-weight: 300;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:focus {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+
+  &::placeholder {
+    color: var(--text-3);
+  }
+}
+
+/* O que foi entendido, separado por ponto médio, sem pílulas */
+.tokens {
+  min-height: 24px;
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+
+  .t {
+    display: inline-block;
+    /* As partes do lançamento aparecem uma a uma, na ordem da frase. */
+    animation: rise 240ms var(--ease-out) both;
+
+    @for $i from 2 through 7 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{($i - 1) * 40}ms;
+      }
+    }
+  }
+
+  .t + .t::before {
+    content: '·';
+    margin: 0 var(--space-2);
+    color: var(--text-3);
+  }
+
+  .miss {
+    color: var(--neg);
+  }
+
+  &.ok {
+    color: var(--text);
+  }
+}
+
+.pa-actions {
+  margin-top: var(--space-4);
+}
+
+.category {
+  width: auto;
+  min-width: 220px;
+}
+
+@media (max-width: 900px) {
+  .say {
+    margin-top: var(--space-8);
+  }
+
+  .say-input {
+    font-size: var(--text-lg);
+  }
+}

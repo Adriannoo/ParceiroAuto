@@ -1,137 +1,95 @@
-$azul: #2f7de1;
-$verde: #0f6e56;
-$vermelho: #a32d2d;
-$texto-fraco: #6b7280;
+:host {
+  display: block;
+}
 
 .breadcrumb {
   display: flex;
-  gap: 7px;
-  font-size: 0.8rem;
-  color: $texto-fraco;
-  margin-bottom: 10px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-2);
 
   a {
-    color: $azul;
-    text-decoration: none;
+    color: var(--text-2);
+    text-decoration: underline;
+    text-decoration-color: var(--text-3);
 
     &:hover {
-      text-decoration: underline;
+      color: var(--text);
     }
   }
 }
 
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
+/* Ficha da empresa: rótulo pequeno em cima, valor embaixo, só espaço entre eles */
 .details {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 14px 20px;
-  background-color: #ffffff;
-  border-radius: 12px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-8);
 }
 
 .detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
 
   span {
-    font-size: 0.72rem;
-    color: $texto-fraco;
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
   }
 
   strong {
-    font-size: 0.86rem;
-    font-weight: 500;
-    word-break: break-word;
+    font-weight: 400;
   }
 
   &.wide {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 }
 
 .summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-8);
+  margin-bottom: var(--space-8);
 }
 
 .summary-item {
-  background-color: #ffffff;
-  border-radius: 12px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  gap: var(--space-2);
 
   span {
-    font-size: 0.75rem;
-    color: $texto-fraco;
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
   }
 
   strong {
-    font-size: 1.2rem;
-    font-weight: 600;
+    font-size: var(--text-2xl);
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    line-height: 1;
   }
-}
-
-.income {
-  color: $verde;
-}
-
-.expense {
-  color: $vermelho;
-}
-
-.card {
-  border: none;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.table > :not(caption) > * > * {
-  padding: 13px 16px;
-}
-
-thead th {
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #4a4a4a;
 }
 
 .description {
   display: block;
-  font-size: 0.9rem;
 }
 
 .account {
   display: block;
-  font-size: 0.72rem;
-  color: $texto-fraco;
+  font-size: var(--text-sm);
+  color: var(--text-2);
 }
 
-.tag {
-  display: inline-block;
-  font-size: 0.72rem;
-  padding: 3px 9px;
-  border-radius: 20px;
-  background-color: #f1f2f4;
-  color: #444441;
-}
+@media (max-width: 900px) {
+  .detail-item.wide {
+    grid-column: auto;
+  }
 
-td.income,
-td.expense {
-  font-weight: 600;
+  .summary-item strong {
+    font-size: var(--text-xl);
+  }
 }

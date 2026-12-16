@@ -63,6 +63,16 @@ Todas as rotas abaixo comecam com `/api`. Valores entre chaves devem ser substit
 | Recorrencias | `GET /recurrence-rules/company/{companyId}` | Listar regras com proxima data disponivel |
 | Recorrencias | `GET /recurrence-rules/company/{companyId}/next?limit=3` | Listar proximas recorrencias; limite padrao 3 |
 | Recorrencias | `PUT /recurrence-rules/{id}` / `DELETE /recurrence-rules/{id}` | Editar ou encerrar regra |
+| Previsao | `GET /cash-forecast/company/{companyId}?days=90` | Saldo previsto por conta, dia a dia, com o primeiro dia negativo; `days` de 1 a 365 |
+| Previsao | `GET /cash-forecast/company/{companyId}/generated?days=7` | Ultimos lancamentos criados pela recorrencia (ate 5) |
+| Imposto | `GET /tax-settings/company/{companyId}` | Como a empresa paga o DAS; sem cadastro devolve `configured=false` e o modo sugerido pelo regime |
+| Imposto | `PUT /tax-settings/company/{companyId}` | `mode` FIXO (valor mensal, MEI) ou PERCENTUAL (aliquota sobre as entradas, Simples), `amount` e `dueDay` de 1 a 28 |
+| Imposto | `POST /tax-settings/company/{companyId}/paid?competence=2026-11` | Marca o DAS do mes (e os anteriores) como pago |
+| Saldo livre | `GET /free-balance/company/{companyId}` | Saldo das contas, DAS guardado, saldo livre e o menor saldo livre em 90 dias |
+| Saldo livre | `POST /free-balance/company/{companyId}/simulate` | `{ value, date }`: se o gasto cabe, o pior dia e, se nao cabe, o primeiro dia em que cabe. Nada e lancado |
+| Uma linha | `POST /quick-entry/company/{companyId}/parse` | `{ text }`: rascunho com valor, data, tipo, metodo, conta e categoria (do historico). Lista o que falta em `missing` |
+| Conferencia | `POST /account-check/company/{companyId}/accounts/{accountId}/reconcile` | `{ realBalance }`: diferenca e pistas (recorrencia faltando, duplicado, tipo trocado, lancamento a conferir) |
+| Conferencia | `POST /account-check/company/{companyId}/accounts/{accountId}/statement` | `{ text }` com OFX ou linhas `data;descricao;valor`: marca o que ja esta lancado (mesmo valor e tipo, ate 2 dias) e sugere categoria para o resto |
 
 ## Exemplo de movimentacao
 
@@ -84,7 +94,7 @@ Antes de testar, cadastre uma empresa, uma conta e uma categoria compativel com 
 - Conta e categoria devem pertencer a empresa. O tipo aceita `ENTRADA` ou `SAIDA`; o metodo aceita `PIX`, `CARTAO` ou `DINHEIRO`.
 - O valor deve ser positivo, com ate duas casas decimais, e a descricao nao pode estar vazia.
 - `date` usa `AAAA-MM-DD`. Se omitida, assume a data atual na criacao e preserva a original na atualizacao.
-- Para recorrencia, envie `recurrenceFrequency`: `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`. `recurrenceEndDate` e opcional, exige frequencia e nao pode anteceder a data da movimentacao.
+- Para recorrencia, envie `recurrenceFrequency`: `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`. `recurrenceEndDate` e opcional, exige frequencia e nao pode anteceder a data da movimentacao. Um job diario (02:00, horario de Sao Paulo) gera os lancamentos das ocorrencias vencidas, sem duplicar.
 - Na atualizacao, omitir a frequencia remove a regra de recorrencia existente. As consultas de recorrencia calculam as proximas datas; esse fluxo nao cria novos lancamentos automaticamente.
 
 O `TransactionApplicationService` coordena movimentacao, saldo e recorrencia em uma unica transacao: se uma etapa falhar, todas sao desfeitas. Inativar uma categoria preserva seu registro; encerrar uma recorrencia preserva a movimentacao original.
