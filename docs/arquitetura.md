@@ -55,6 +55,8 @@ erDiagram
     bank_account ||--o{ transaction : "movimenta"
     transaction_category ||--o{ transaction : "classifica"
     transaction ||--o| recurrence_rule : "pode repetir"
+    recurrence_rule ||--o{ recurrence_execution : "gerou"
+    transaction |o--o| recurrence_execution : "lançamento gerado"
 
     app_user {
         bigint id PK
@@ -107,8 +109,46 @@ erDiagram
         varchar frequency "MONTHLY..."
         date start_date
         date end_date
-        date last_execution
+        date last_execution "cursor do job"
     }
+    recurrence_execution {
+        bigint id PK
+        bigint fk_id_recurrence_rule FK "apaga em cascata"
+        date occurrence_date "único com a regra"
+        bigint fk_id_transaction FK "nulo se o lançamento for apagado"
+        timestamp created_at
+    }
+```
+
+## Recorrência automática e previsão de saldo
+
+Todo dia às 02:00 (fuso de São Paulo), e também quando a aplicação sobe, o `RecurrenceScheduler` transforma em lançamentos as ocorrências vencidas de cada regra. O dono não precisa lançar o aluguel todo mês.
+
+- **Sem duplicar:** cada ocorrência gerada fica em `recurrence_execution`, com chave única (regra, data). A linha da regra é travada (`SELECT ... FOR UPDATE`) durante o processamento, então duas execuções ao mesmo tempo processam a regra uma depois da outra.
+- **Sem ressuscitar:** se o dono apagar um lançamento gerado, o registro da ocorrência continua e ela não é criada de novo.
+- **Falha isolada:** cada regra roda na própria transação. Uma regra com categoria inativa fica com o cursor parado e é tentada de novo no dia seguinte, sem travar as outras.
+- **Atraso:** se o servidor ficou desligado, o job recupera os dias perdidos, no máximo 366 ocorrências por regra a cada execução.
+- **Fim do mês:** a ocorrência *n* é sempre `início + n períodos`, então uma regra do dia 31 cai em 28/02 e volta para 31/03.
+
+A previsão (`GET /api/cash-forecast/company/{id}?days=90`) parte do saldo atual de cada conta e soma as ocorrências ainda não lançadas, dia a dia. Ela devolve o primeiro dia negativo e o menor saldo do período. O cálculo é uma função pura (`CashForecast`), testada sem banco.
+
+```mermaid
+sequenceDiagram
+    participant JOB as RecurrenceScheduler
+    participant SVC as RecurrenceExecutionService
+    participant DB as PostgreSQL
+
+    JOB->>SVC: regras com cursor antes de hoje
+    loop cada regra, em transação própria
+        SVC->>DB: trava a regra (FOR UPDATE)
+        SVC->>SVC: ocorrências entre o cursor e hoje
+        alt ocorrência ainda não registrada
+            SVC->>DB: cria o lançamento e atualiza o saldo (@Version)
+            SVC->>DB: registra (regra, data) em recurrence_execution
+        end
+        SVC->>DB: cursor = hoje
+    end
+    Note over JOB,SVC: erro em uma regra: rollback dela e o laço continua
 ```
 
 ## Autenticação com JWT

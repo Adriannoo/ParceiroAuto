@@ -9,6 +9,7 @@ import { TransactionCategoryService } from '../transactions/transaction-category
 import { RecurringTransaction, Transaction, TransactionCategory } from '../transactions/transaction.model';
 import { CurrentCompanyService } from '../../services/current-company.service';
 import { sumMoney } from '../../shared/money';
+import { CashForecast } from './cash-forecast/cash-forecast';
 
 interface MonthlyBar {
   label: string;
@@ -26,7 +27,7 @@ interface CategorySlice {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink],
+  imports: [RouterLink, CashForecast],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
