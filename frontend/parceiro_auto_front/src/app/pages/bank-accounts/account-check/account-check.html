@@ -1,6 +1,6 @@
-<header class="header">
+<header class="page-header">
   <div>
-    <a routerLink="/bank-accounts" class="back">← Contas bancárias</a>
+    <a routerLink="/bank-accounts" class="back">Contas bancárias</a>
     <h1>Conferir {{ account()?.bankName ?? 'conta' }}</h1>
     @if (account(); as a) {
       <p class="sub">Saldo no sistema: <strong>{{ brl(a.balance) }}</strong></p>
@@ -18,10 +18,10 @@
   <form class="row-inline" (submit)="$event.preventDefault(); reconcile()">
     <label>
       Saldo no banco (R$)
-      <input class="form-control form-control-sm" inputmode="decimal" placeholder="4.320,15"
+      <input class="form-control" inputmode="decimal" placeholder="4.320,15"
         [value]="realBalance()" (input)="realBalance.set(text($event))" />
     </label>
-    <button type="submit" class="btn btn-primary btn-sm">Conferir</button>
+    <button type="submit" class="btn btn-primary">Conferir</button>
   </form>
 
   @if (result(); as r) {
@@ -38,7 +38,7 @@
             <li>
               <span>{{ hintText(hint) }}</span>
               @if (hint.transactionId) {
-                <a [routerLink]="['/transactions', hint.transactionId, 'edit']" class="btn btn-link btn-sm">Abrir</a>
+                <a [routerLink]="['/transactions', hint.transactionId, 'edit']" class="link">Abrir</a>
               }
             </li>
           }
@@ -83,7 +83,7 @@
             </select>
             <button type="button" class="btn btn-primary btn-sm" [disabled]="row.categoryId === null"
               (click)="launch(row)">Lançar</button>
-            <button type="button" class="btn btn-link btn-sm" (click)="ignore(row)">Ignorar</button>
+            <button type="button" class="link" (click)="ignore(row)">Ignorar</button>
           } @else {
             <span class="state">{{ row.state === 'lancado' ? 'lançado' : 'ignorado' }}</span>
           }

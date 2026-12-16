@@ -1,12 +1,6 @@
-<header class="header">
-  <div>
-    <h1>Visão geral</h1>
-    <p class="date">{{ today }}</p>
-  </div>
-
-  <div class="actions">
-    <a routerLink="/transactions/new" class="btn btn-primary text-nowrap">Novo lançamento</a>
-  </div>
+<header class="page-header">
+  <p class="pa-label">{{ today }}</p>
+  <a routerLink="/transactions/new" class="link">Novo lançamento completo</a>
 </header>
 
 @if (error()) {
@@ -14,158 +8,122 @@
 }
 
 @if (loading()) {
-  <div class="text-center py-5">
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Carregando</span>
-    </div>
-  </div>
+  <p class="muted" aria-busy="true">Carregando a visão geral…</p>
 } @else if (!companyId()) {
-  <div class="empty">
-    <h2>Selecione uma empresa na sidebar ou cadastre uma empresa</h2>
-    <p>Os indicadores aparecem aqui assim que houver lançamentos registrados.</p>
+  <div class="pa-empty">
+    <h2>Escolha ou cadastre uma empresa</h2>
+    <p>Os números aparecem aqui assim que houver lançamentos da empresa.</p>
     <a routerLink="/companies/new" class="btn btn-primary">Cadastrar empresa</a>
   </div>
 } @else {
 
-  <app-quick-entry [companyId]="companyId()!" (saved)="refresh()" />
-
-  <section class="metrics">
-    <div class="metric">
-      <span class="metric-label">Receita do mês</span>
-      <strong class="metric-value income">{{ formatCurrency(monthlyIncome()) }}</strong>
-      <span class="metric-note">{{ monthlyTransactions().length }} lançamentos no período</span>
-    </div>
-
-    <div class="metric">
-      <span class="metric-label">Despesa do mês</span>
-      <strong class="metric-value expense">{{ formatCurrency(monthlyExpenses()) }}</strong>
-      <span class="metric-note">saídas registradas</span>
-    </div>
-
-    <div class="metric highlight">
-      <span class="metric-label">Resultado do mês</span>
-      <strong class="metric-value" [class.expense]="monthlyResult() < 0">
-        {{ formatCurrency(monthlyResult()) }}
-      </strong>
-      <span class="metric-note">
-        {{ monthlyResult() >= 0 ? 'receita acima das despesas' : 'despesas acima da receita' }}
-      </span>
-    </div>
-
-    <div class="metric">
-      <span class="metric-label">Saldo acumulado</span>
-      <strong class="metric-value" [class.expense]="accumulatedBalance() < 0">
-        {{ formatCurrency(accumulatedBalance()) }}
-      </strong>
-      <span class="metric-note">desde o primeiro lançamento</span>
-    </div>
-  </section>
-
   <app-free-balance [companyId]="companyId()!" [refresh]="version()" />
+
+  <app-quick-entry [companyId]="companyId()!" (saved)="refresh()" />
 
   <app-cash-forecast [companyId]="companyId()!" [refresh]="version()" />
 
-  <section class="columns">
-    <article class="panel">
-      <div class="panel-header">
-        <h2>Entradas e saídas</h2>
-        <span class="inline-legend">
-          <span class="dot income"></span>Entradas
-          <span class="dot expense"></span>Saídas
-        </span>
+  <!-- O mês como uma conta: Entradas − Saídas = Resultado -->
+  <section class="block">
+    <div class="block-head">
+      <h2>{{ monthLabel }}</h2>
+      <a routerLink="/transactions" class="link">Ver o livro-caixa</a>
+    </div>
+    <div class="equation">
+      <div class="term"><span class="pa-label">Entradas</span><span class="n">{{ formatCurrency(monthlyIncome()) }}</span></div>
+      <span class="op" aria-hidden="true">−</span>
+      <div class="term"><span class="pa-label">Saídas</span><span class="n">{{ formatCurrency(monthlyExpenses()) }}</span></div>
+      <span class="op" aria-hidden="true">=</span>
+      <div class="term res">
+        <span class="pa-label">Resultado</span>
+        <span class="n" [class.neg]="monthlyResult() < 0">{{ formatCurrency(monthlyResult()) }}</span>
       </div>
-
-      <div class="chart">
-        @for (month of evolution(); track month.label) {
-          <div class="month-column">
-            <div class="bars" [attr.aria-label]="month.label + ': entradas ' + formatCurrency(month.income) + ', saídas ' + formatCurrency(month.expenses)">
-              <span class="bar income" [style.height.%]="month.incomeHeight"></span>
-              <span class="bar expense" [style.height.%]="month.expenseHeight"></span>
-            </div>
-            <span class="month-label">{{ month.label }}</span>
-          </div>
-        }
+      <div class="term margin">
+        <span class="pa-label">Ficou</span>
+        <span class="n muted">{{ monthlyMargin() }}%</span>
       </div>
+    </div>
+    <p class="pa-note">
+      {{ monthlyTransactions().length }} lançamentos no mês · entrada média de {{ formatCurrency(averageIncome()) }}
+      · saldo acumulado de {{ formatCurrency(accumulatedBalance()) }}
+    </p>
+  </section>
 
-      <p class="footer-note">Últimos seis meses. Barras proporcionais ao maior valor do período.</p>
-    </article>
-
-    <article class="panel">
-      <h2>Onde o dinheiro saiu neste mês</h2>
-
-      @if (expensesByCategory().length === 0) {
-        <p class="text-muted inline-empty">Nenhuma despesa registrada no mês.</p>
+  <section class="block pa-columns">
+    <div>
+      <h2 class="sub">Recentes</h2>
+      @if (recent().length === 0) {
+        <p class="inline-empty">Nenhum lançamento ainda. Escreva o primeiro na linha acima.</p>
       } @else {
-        <ul class="ranking">
-          @for (fatia of expensesByCategory(); track fatia.label) {
-            <li>
-              <div class="ranking-row">
-                <span>{{ fatia.label }}</span>
-                <strong>{{ formatCurrency(fatia.total) }}</strong>
-              </div>
-              <span class="ranking-track">
-                <span class="ranking-bar" [style.width.%]="fatia.percentage"></span>
+        <ul class="list">
+          @for (m of recent(); track m.id) {
+            <li [class.fresh]="freshIds().has(m.id)">
+              <span class="d">{{ date(m.date) }}</span>
+              <span class="h">{{ m.description }}<small>{{ categoryName(m) }}</small></span>
+              <span class="v">
+                {{ m.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(m.value) }}
               </span>
             </li>
           }
         </ul>
       }
-
-      <h2 class="mt">Ticket médio de entrada</h2>
-      <p class="ticket">{{ formatCurrency(averageIncome()) }}</p>
-      <p class="footer-note">Média por lançamento de entrada no mês corrente.</p>
-    </article>
-  </section>
-
-  <section class="panel">
-    <div class="panel-header">
-      <h2>Lançamentos recentes</h2>
-      <a routerLink="/transactions" class="link">Ver todos</a>
     </div>
 
-    @if (recent().length === 0) {
-      <p class="text-muted inline-empty">Nenhum lançamento registrado ainda.</p>
-    } @else {
-      <ul class="recent">
-        @for (m of recent(); track m.id) {
-          <li>
-              <span class="date-pill">{{ date(m.date) }}</span>
-              <span class="recent-info">
-                <span class="recent-description">{{ m.description }}</span>
-                <small>{{ companyName(m.companyId) }} · {{ categoryName(m) }}</small>
+    <div>
+      <h2 class="sub">Para onde foi o dinheiro</h2>
+      @if (expensesByCategory().length === 0) {
+        <p class="inline-empty">Nenhuma saída no mês.</p>
+      } @else {
+        <ul class="where">
+          @for (fatia of expensesByCategory(); track fatia.label) {
+            <li>
+              <span>{{ fatia.label }}</span>
+              <span class="v">{{ formatCurrency(fatia.total) }}</span>
+              <span class="p">{{ fatia.percentage }}%</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+
+  <section class="block pa-columns">
+    <div>
+      <div class="block-head">
+        <h2 class="sub">Seis meses</h2>
+        <span class="legend"><span class="key in"></span>Entradas <span class="key out"></span>Saídas</span>
+      </div>
+      <div class="bars-chart">
+        @for (month of evolution(); track month.label) {
+          <div class="month-column">
+            <div class="bars" role="img"
+              [attr.aria-label]="month.label + ': entradas ' + formatCurrency(month.income) + ', saídas ' + formatCurrency(month.expenses)">
+              <span class="bar in" [style.height.%]="month.incomeHeight"></span>
+              <span class="bar out" [style.height.%]="month.expenseHeight"></span>
+            </div>
+            <span class="month-label">{{ month.label }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div>
+      <h2 class="sub">Próximas recorrências</h2>
+      @if (recurring().length === 0) {
+        <p class="inline-empty">Nenhuma recorrência cadastrada para esta empresa.</p>
+      } @else {
+        <ul class="list">
+          @for (item of recurring(); track item.recurrenceRuleId) {
+            <li>
+              <span class="d">{{ date(item.nextDate) }}</span>
+              <span class="h">{{ item.description }}<small>{{ item.frequency === 'MONTHLY' ? 'Mensal' : item.frequency }}</small></span>
+              <span class="v">
+                {{ item.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(item.value) }}
               </span>
-            <span class="recent-value" [class.income]="m.type === 'ENTRADA'"
-              [class.expense]="m.type === 'SAIDA'">
-              {{ m.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(m.value) }}
-            </span>
-          </li>
-        }
-      </ul>
-    }
-  </section>
-
-  <section class="panel">
-    <div class="panel-header">
-      <h2>Próximas recorrências</h2>
+            </li>
+          }
+        </ul>
+      }
     </div>
-
-    @if (recurring().length === 0) {
-      <p class="text-muted inline-empty">Nenhuma movimentação recorrente cadastrada para a empresa atual.</p>
-    } @else {
-      <ul class="recent">
-        @for (item of recurring(); track item.recurrenceRuleId) {
-          <li>
-            <span class="date-pill">{{ date(item.nextDate) }}</span>
-            <span class="recent-info">
-              <span class="recent-description">{{ item.description }}</span>
-              <small>{{ item.frequency === 'MONTHLY' ? 'Mensal' : item.frequency }}</small>
-            </span>
-            <span class="recent-value" [class.income]="item.type === 'ENTRADA'" [class.expense]="item.type === 'SAIDA'">
-              {{ item.type === 'ENTRADA' ? '+' : '−' }} {{ formatCurrency(item.value) }}
-            </span>
-          </li>
-        }
-      </ul>
-    }
   </section>
 }

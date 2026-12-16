@@ -1,9 +1,9 @@
-<section class="columns">
+<section class="forecast">
   <article class="panel">
     <div class="panel-header">
-      <h2>Saldo previsto · próximos 90 dias</h2>
+      <h2>Próximos 90 dias</h2>
       @if (accounts().length > 1) {
-        <select class="form-select form-select-sm account-select" aria-label="Conta da previsão"
+        <select class="form-select account-select" aria-label="Conta da previsão"
           [value]="selected()?.bankAccountId" (change)="selectAccount($any($event.target).value)">
           @for (account of accounts(); track account.bankAccountId) {
             <option [value]="account.bankAccountId">{{ account.bankName }}</option>
@@ -21,16 +21,19 @@
     } @else {
       @let account = selected()!;
       @let geometry = chart()!;
-      <svg class="forecast-chart" [attr.viewBox]="'-4 -6 ' + (width + 8) + ' ' + (height + 12)" role="img"
-        [attr.aria-label]="account.firstNegativeDate
-          ? 'Saldo previsto fica negativo em ' + date(account.firstNegativeDate)
-          : 'Saldo previsto fica positivo nos próximos 90 dias'">
-        <line class="zero" x1="0" [attr.y1]="geometry.zeroY" [attr.x2]="width" [attr.y2]="geometry.zeroY" />
-        <polyline class="line" [attr.points]="geometry.points" />
-        @if (geometry.marker) {
-          <circle class="marker" [attr.cx]="geometry.marker.x" [attr.cy]="geometry.marker.y" r="4" />
-        }
-      </svg>
+      <div class="chart-draw">
+        <svg class="forecast-chart" [attr.viewBox]="'-4 -6 ' + (width + 8) + ' ' + (height + 12)" role="img"
+          [attr.aria-label]="account.firstNegativeDate
+            ? 'Saldo previsto fica negativo em ' + date(account.firstNegativeDate)
+            : 'Saldo previsto fica positivo nos próximos 90 dias'">
+          <line class="zero" x1="0" [attr.y1]="geometry.zeroY" [attr.x2]="width" [attr.y2]="geometry.zeroY" />
+          <polyline class="line" [attr.points]="geometry.points" />
+          @if (geometry.marker) {
+            <circle class="marker" [attr.cx]="geometry.marker.x" [attr.cy]="geometry.marker.y" r="4" />
+          }
+        </svg>
+        <span class="veil" aria-hidden="true"></span>
+      </div>
 
       @if (account.firstNegativeDate) {
         <p class="forecast-alert">
@@ -54,7 +57,7 @@
   </article>
 
   <article class="panel">
-    <h2>Gerados pela recorrência · últimos 7 dias</h2>
+    <h2 class="sub">Gerados pela recorrência nos últimos 7 dias</h2>
     @if (generated().length === 0) {
       <p class="text-muted inline-empty">Nenhum lançamento automático nos últimos 7 dias.</p>
     } @else {

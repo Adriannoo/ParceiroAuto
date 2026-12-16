@@ -74,81 +74,55 @@
 }
 
 @if (categoryModalOpen()) {
-  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form [formGroup]="form" (ngSubmit)="saveCategory()" novalidate>
-          <div class="modal-header">
-            <h5 class="modal-title">{{ categoryBeingEdited() ? 'Editar categoria' : 'Nova categoria' }}</h5>
-            <button type="button" class="btn-close" [disabled]="saving()" (click)="closeCategoryModal()"></button>
-          </div>
+  <app-dialog [title]="categoryBeingEdited() ? 'Editar categoria' : 'Nova categoria'" [busy]="saving()" (closed)="closeCategoryModal()">
+    <form [formGroup]="form" (ngSubmit)="saveCategory()" novalidate>
+      @if (error()) {
+        <div class="alert alert-danger">{{ error() }}</div>
+      }
 
-          <div class="modal-body">
-            @if (error()) {
-              <div class="alert alert-danger">{{ error() }}</div>
-            }
-
-            <div class="mb-3">
-              <label class="form-label" for="categoryName">Nome</label>
-              <input id="categoryName" type="text" class="form-control" formControlName="name" [class.is-invalid]="isInvalid('name')" />
-              @if (isInvalid('name')) {
-                <div class="invalid-feedback d-block">Informe um nome com pelo menos 3 caracteres.</div>
-              }
-            </div>
-
-            @if (categoryBeingEdited()) {
-              <div class="mb-3">
-                <label class="form-label" for="categoryType">Tipo</label>
-                <select id="categoryType" class="form-select" formControlName="type">
-                  <option value="ENTRADA">Entrada</option>
-                  <option value="SAIDA">Saida</option>
-                </select>
-              </div>
-            } @else {
-              <div class="category-type-preview">
-                Tipo: <strong>{{ form.controls.type.value === 'ENTRADA' ? 'Entrada' : 'Saida' }}</strong>
-              </div>
-            }
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-light" [disabled]="saving()" (click)="closeCategoryModal()">Cancelar</button>
-            <button type="submit" class="btn btn-primary" [disabled]="saving()">
-              @if (saving()) {
-                <span class="spinner-border spinner-border-sm me-2"></span>
-              }
-              Salvar
-            </button>
-          </div>
-        </form>
+      <div class="mb-3">
+        <label class="form-label" for="categoryName">Nome</label>
+        <input id="categoryName" type="text" class="form-control" formControlName="name" [class.is-invalid]="isInvalid('name')" />
+        @if (isInvalid('name')) {
+          <div class="invalid-feedback d-block">Informe um nome com pelo menos 3 caracteres.</div>
+        }
       </div>
-    </div>
-  </div>
 
-  <div class="modal-backdrop fade show"></div>
+      @if (categoryBeingEdited()) {
+        <div class="mb-3">
+          <label class="form-label" for="categoryType">Tipo</label>
+          <select id="categoryType" class="form-select" formControlName="type">
+            <option value="ENTRADA">Entrada</option>
+            <option value="SAIDA">Saída</option>
+          </select>
+        </div>
+      } @else {
+        <div class="category-type-preview">
+          Tipo: <strong>{{ form.controls.type.value === 'ENTRADA' ? 'Entrada' : 'Saída' }}</strong>
+        </div>
+      }
+      <div class="pa-dialog-actions">
+        <button type="button" class="link" [disabled]="saving()" (click)="closeCategoryModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+          }
+          Salvar
+        </button>
+      </div>
+    </form>
+  </app-dialog>
 }
 
 @if (categoryToDelete(); as category) {
-  <div class="modal fade show d-block" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">Excluir categoria</h5>
-          <button type="button" class="btn-close" (click)="closeConfirmation()"></button>
-        </div>
-        <div class="modal-body">
-          <p class="mb-0">
-            Excluir <strong>{{ category.name }}</strong>? Ela deixa de aparecer para novos lancamentos,
-            mas movimentacoes antigas continuam preservadas.
-          </p>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-light" (click)="closeConfirmation()">Cancelar</button>
-          <button type="button" class="btn btn-danger" (click)="confirmDeletion()">Excluir</button>
-        </div>
-      </div>
+  <app-dialog title="Excluir categoria" (closed)="closeConfirmation()">
+    <p class="mb-0">
+      Excluir <strong>{{ category.name }}</strong>? Ela deixa de aparecer para novos lançamentos,
+      mas movimentações antigas continuam preservadas.
+    </p>
+    <div class="pa-dialog-actions">
+      <button type="button" class="link" (click)="closeConfirmation()">Cancelar</button>
+      <button type="button" class="btn btn-danger" (click)="confirmDeletion()">Excluir</button>
     </div>
-  </div>
-
-  <div class="modal-backdrop fade show"></div>
+  </app-dialog>
 }

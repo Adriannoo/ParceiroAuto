@@ -1,0 +1,57 @@
+.dialog {
+  width: min(480px, calc(100vw - 2 * var(--space-5)));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--layer);
+  color: var(--text);
+  overflow: auto;
+}
+
+.dialog[open] {
+  animation: dialog-in var(--dur-base) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.7);
+  animation: backdrop-in var(--dur-base) var(--ease-out);
+}
+
+.box {
+  padding: var(--space-6);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .box {
+    padding: var(--space-5);
+  }
+}

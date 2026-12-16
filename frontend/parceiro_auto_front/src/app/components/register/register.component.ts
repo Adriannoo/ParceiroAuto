@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { Logo } from '../../shared/logo/logo';
 import {
   FormBuilder,
   FormGroup,
@@ -14,7 +15,7 @@ import { AuthService } from '../../services/auth.service';
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterLink],
+  imports: [ReactiveFormsModule, CommonModule, RouterLink, Logo],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
 })

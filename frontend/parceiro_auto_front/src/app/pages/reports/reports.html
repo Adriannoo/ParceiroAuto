@@ -164,47 +164,33 @@
 </div>
 
 @if (exportModalOpen()) {
-  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">Exportar relatório</h5>
-          <button type="button" class="btn-close" (click)="closeExportModal()"></button>
-        </div>
+  <app-dialog title="Exportar relatório" (closed)="closeExportModal()">
+    <p class="text-muted mb-3">
+      Escolha as colunas que devem aparecer no arquivo XLS. Serão exportadas as {{ filteredTransactions().length }} movimentações filtradas na tela.
+    </p>
 
-        <div class="modal-body">
-          <p class="text-muted mb-3">
-            Escolha as colunas que devem aparecer no arquivo XLS. Serão exportadas as {{ filteredTransactions().length }} movimentações filtradas na tela.
-          </p>
-
-          <div class="column-actions mb-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleAllColumns(true)">Marcar todas</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleAllColumns(false)">Desmarcar todas</button>
-          </div>
-
-          <div class="column-list">
-            @for (column of columns; track column.key) {
-              <label class="column-option">
-                <input type="checkbox" [(ngModel)]="column.selected" />
-                {{ column.label }}
-              </label>
-            }
-          </div>
-
-          @if (selectedColumns().length === 0) {
-            <div class="alert alert-warning mt-3 mb-0">Selecione pelo menos uma coluna para exportar.</div>
-          }
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-light" (click)="closeExportModal()">Cancelar</button>
-          <button type="button" class="btn btn-primary" [disabled]="selectedColumns().length === 0" (click)="exportXls()">
-            Baixar XLS
-          </button>
-        </div>
-      </div>
+    <div class="column-actions mb-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleAllColumns(true)">Marcar todas</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleAllColumns(false)">Desmarcar todas</button>
     </div>
-  </div>
 
-  <div class="modal-backdrop fade show"></div>
+    <div class="column-list">
+      @for (column of columns; track column.key) {
+        <label class="column-option">
+          <input type="checkbox" [(ngModel)]="column.selected" />
+          {{ column.label }}
+        </label>
+      }
+    </div>
+
+    @if (selectedColumns().length === 0) {
+      <div class="alert alert-warning mt-3 mb-0">Selecione pelo menos uma coluna para exportar.</div>
+    }
+    <div class="pa-dialog-actions">
+      <button type="button" class="link" (click)="closeExportModal()">Cancelar</button>
+      <button type="button" class="btn btn-primary" [disabled]="selectedColumns().length === 0" (click)="exportXls()">
+        Baixar XLS
+      </button>
+    </div>
+  </app-dialog>
 }

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { FreeBalance, parseMoney } from './free-balance';
 import { OwnerToolsService } from '../../owner-tools/owner-tools.service';
 import { FreeBalance as FreeBalanceData, TaxSetting } from '../../owner-tools/owner-tools.model';
@@ -56,8 +56,59 @@ describe('FreeBalance', () => {
     expect(element.querySelector('.big')?.textContent).toContain('6.840,00');
     expect(element.textContent).toContain('1.920,00 guardados para o DAS');
     expect(element.querySelectorAll('.dues li').length).toBe(1);
-    expect(fixture.componentInstance.reservedPercent()).toBe(22);
+    expect(fixture.componentInstance.heroParts()).toEqual({ sign: '', int: '6.840', cents: ',00' });
     expect(element.querySelector('.tax-form')).toBeNull();
+  });
+
+  it('quando o saldo muda, conta até o valor novo e mostra a diferença', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+    let frame: FrameRequestCallback | undefined;
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frame = cb; return 1; });
+    try {
+      const element = await render();
+      service['freeBalance'] = vi.fn(() => of({ ...summary, bankBalance: 8640, freeBalance: 6720 }));
+      fixture.componentInstance.load();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.delta')?.textContent).toBe('− 120,00');
+      expect(element.querySelector('.sum dd')?.classList).toContain('tick-down');
+      expect(fixture.componentInstance.heroParts().int).toBe('6.840');
+
+      frame!(performance.now() + 1000);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.heroParts().int).toBe('6.720');
+
+      // Sem quadros (aba em segundo plano), o valor final chega mesmo assim.
+      service['freeBalance'] = vi.fn(() => of({ ...summary, freeBalance: 6000 }));
+      vi.useFakeTimers();
+      fixture.componentInstance.load();
+      vi.advanceTimersByTime(800);
+      vi.useRealTimers();
+      expect(fixture.componentInstance.heroParts().int).toBe('6.000');
+    } finally {
+      raf.mockRestore();
+      window.matchMedia = original;
+    }
+  });
+
+  it('trocando de empresa, a resposta antiga não sobrescreve a nova nem conta entre empresas', async () => {
+    const element = await render();
+    const slow = new Subject<FreeBalanceData>();
+    service['freeBalance'] = vi.fn((id: number) => (id === 8 ? slow : of({ ...summary, freeBalance: 900 })));
+
+    fixture.componentRef.setInput('companyId', 8);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.summary()).toBeNull();
+    fixture.componentRef.setInput('companyId', 9);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    slow.next({ ...summary, freeBalance: 111 });
+    slow.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.heroParts().int).toBe('900');
+    expect(element.querySelector('.delta')).toBeNull();
   });
 
   it('marca o DAS como pago e recarrega', async () => {
@@ -96,12 +147,14 @@ describe('FreeBalance', () => {
     component.ask();
     expect(service['simulate']).toHaveBeenCalledWith(7, 3000, '2026-12-20');
     expect(component.answerText()).toContain('Pode.');
+    expect(component.answerParts().head).toBe('Pode.');
 
     service['simulate'].mockReturnValueOnce(of({ fits: false, value: 6000, date: '2026-12-20', lowestBalance: -2590,
       lowestDate: '2027-01-05', firstNegativeDate: '2027-01-05', earliestFitDate: '2026-12-28' }));
     component.ask();
     expect(component.answerText()).toContain('fica negativo em 05/01 e chega a -R$');
     expect(component.answerText()).toContain('Cabe a partir de 28/12');
+    expect(component.answerParts().head).toBe('Agora não:');
 
     service['simulate'].mockReturnValueOnce(of({ fits: false, value: 90000, date: '2026-12-20', lowestBalance: -80000,
       lowestDate: '2027-01-05', firstNegativeDate: null, earliestFitDate: null }));
@@ -122,7 +175,8 @@ describe('FreeBalance', () => {
     const element = await render();
 
     expect(element.textContent).toContain('Não foi possível calcular o saldo livre.');
-    expect(fixture.componentInstance.reservedPercent()).toBe(0);
+    expect(fixture.componentInstance.heroParts()).toEqual({ sign: '', int: '0', cents: ',00' });
+    expect(fixture.componentInstance.answerParts()).toEqual({ head: '', rest: '' });
     expect(fixture.componentInstance.answerText()).toBe('');
     expect(parseMoney('R$ 1.200,50')).toBe(1200.5);
     expect(parseMoney('1200.50')).toBe(1200.5);

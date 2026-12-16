@@ -1,8 +1,6 @@
-import { Component, OnInit, effect, untracked, inject, signal, computed } from '@angular/core';
+import { Component, effect, untracked, inject, signal, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { CompanyService } from '../companies/company.service';
-import { Company } from '../companies/company.model';
 import { TransactionService } from '../transactions/transaction.service';
 import { RecurrenceRuleService } from '../transactions/recurrence-rule.service';
 import { TransactionCategoryService } from '../transactions/transaction-category.service';
@@ -33,14 +31,12 @@ interface CategorySlice {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit {
-  private companyService = inject(CompanyService);
+export class Dashboard {
   private transactionService = inject(TransactionService);
   private recurrenceService = inject(RecurrenceRuleService);
   private categoryService = inject(TransactionCategoryService);
   private currentCompanyService = inject(CurrentCompanyService);
 
-  companies = signal<Company[]>([]);
   all = signal<Transaction[]>([]);
   categories = signal<TransactionCategory[]>([]);
   recurring = signal<RecurringTransaction[]>([]);
@@ -85,6 +81,9 @@ export class Dashboard implements OnInit {
         }).subscribe({
           next: ({ transactions, categories, recurring }) => {
             if (this.companyId() !== companyId) return;
+            // Num recarregamento (depois de lançar), marca o que chegou agora.
+            const known = new Set(this.all().map((m) => m.id));
+            this.freshIds.set(refreshing ? new Set(transactions.filter((m) => !known.has(m.id)).map((m) => m.id)) : new Set());
             this.all.set(transactions);
             this.categories.set(categories);
             this.recurring.set(recurring);
@@ -92,13 +91,16 @@ export class Dashboard implements OnInit {
           },
           error: () => {
             this.loading.set(false);
-            this.error.set('Nao foi possivel carregar os indicadores da empresa atual.');
+            this.error.set('Não foi possível carregar os indicadores da empresa atual.');
           },
         });
         onCleanup(() => subscription.unsubscribe());
       });
     });
   }
+
+  /** Lançamentos que chegaram no último recarregamento: entram em Recentes com uma marca. */
+  freshIds = signal<ReadonlySet<number>>(new Set());
 
   refresh(): void {
     this.version.update(value => value + 1);
@@ -120,6 +122,17 @@ export class Dashboard implements OnInit {
   accumulatedBalance = computed(
     () => sumMoney([this.sumByType(this.transactions(), 'ENTRADA'), -this.sumByType(this.transactions(), 'SAIDA')]),
   );
+
+  /** Quanto da entrada do mês sobrou, em %. */
+  monthlyMargin = computed(() => {
+    const income = this.monthlyIncome();
+    return income === 0 ? 0 : Math.round((this.monthlyResult() / income) * 100);
+  });
+
+  monthLabel = (() => {
+    const name = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  })();
 
   averageIncome = computed(() => {
     const income = this.monthlyTransactions().filter((m) => m.type === 'ENTRADA');
@@ -183,18 +196,8 @@ export class Dashboard implements OnInit {
       .slice(0, 5),
   );
 
-  ngOnInit(): void {
-    this.companyService.list().subscribe({
-      next: companies => this.companies.set(companies),
-    });
-  }
-
   private sumByType(list: Transaction[], type: 'ENTRADA' | 'SAIDA'): number {
     return sumMoney(list.filter((m) => m.type === type).map((m) => m.value));
-  }
-
-  companyName(id: number): string {
-    return this.companies().find((e) => e.id === id)?.tradeName ?? 'Empresa removida';
   }
 
   categoryName(transaction: Transaction): string {

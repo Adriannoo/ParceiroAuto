@@ -1,28 +1,29 @@
-<section class="panel">
-  <form class="line" (submit)="$event.preventDefault(); parse()">
-    <label class="visually-hidden" for="quick-entry-text">Lançamento de uma linha</label>
-    <input id="quick-entry-text" class="form-control" autocomplete="off" maxlength="255"
-      placeholder="Escreva como falaria: gasolina 120 ontem itaú · recebi 1.500 venda dia 5"
-      [value]="text()" (input)="text.set(read($event))" />
-    <button type="submit" class="btn btn-outline-primary text-nowrap" [disabled]="busy() || !text().trim()">
-      Montar
-    </button>
+<section class="say">
+  <form (submit)="$event.preventDefault(); parse()">
+    <label class="pa-label" for="quick-entry-text">Lançar em uma linha</label>
+    <div class="say-row">
+      <input id="quick-entry-text" class="say-input" autocomplete="off" maxlength="255"
+        placeholder="gasolina 120 ontem itaú"
+        [value]="text()" (input)="text.set(read($event))" />
+      <button type="submit" class="btn btn-primary" [disabled]="busy() || !text().trim()">Montar</button>
+    </div>
   </form>
 
   @if (draft(); as d) {
-    <div class="draft">
-      <span class="chip" [class.income]="d.type === 'ENTRADA'" [class.expense]="d.type === 'SAIDA'">
-        {{ d.type === 'ENTRADA' ? 'Entrada' : 'Saída' }}
-      </span>
-      <span class="chip" [class.missing]="!d.description">{{ d.description ?? 'sem descrição' }}</span>
-      <span class="chip" [class.missing]="d.value === null">{{ d.value === null ? 'sem valor' : brl(d.value) }}</span>
-      <span class="chip">{{ dayMonth(d.date) }}</span>
-      <span class="chip" [class.missing]="!d.bankName">{{ d.bankName ?? 'sem conta' }}</span>
-      <span class="chip">{{ methodLabel(d) }}</span>
+    <p class="tokens" aria-live="polite">
+      <span class="t">{{ d.type === 'ENTRADA' ? 'Entrada' : 'Saída' }}</span>
+      <span class="t" [class.miss]="!d.description">{{ d.description ?? 'sem descrição' }}</span>
+      <span class="t" [class.miss]="d.value === null">{{ d.value === null ? 'sem valor' : brl(d.value) }}</span>
+      <span class="t">{{ dayMonth(d.date) }}</span>
+      <span class="t" [class.miss]="!d.bankName">{{ d.bankName ?? 'sem conta' }}</span>
+      <span class="t">{{ methodLabel(d) }}</span>
       @if (d.categoryName) {
-        <span class="chip">{{ d.categoryName }}</span>
-      } @else {
-        <select class="form-select form-select-sm category" aria-label="Categoria"
+        <span class="t">{{ d.categoryName }}</span>
+      }
+    </p>
+    <div class="pa-actions">
+      @if (!d.categoryName) {
+        <select class="form-select category" aria-label="Categoria"
           (change)="chosenCategoryId.set(+$any($event.target).value || null)">
           <option value="">Escolha a categoria</option>
           @for (category of options(); track category.id) {
@@ -30,21 +31,21 @@
           }
         </select>
       }
-    </div>
-    <div class="actions">
-      @if (blocking().length) {
-        <span class="text-danger small">Falta: {{ blocking().join(', ') }}. Escreva de novo com o que falta.</span>
-      }
-      <button type="button" class="btn btn-primary btn-sm" [disabled]="busy() || blocking().length > 0"
+      <button type="button" class="btn btn-primary" [disabled]="busy() || blocking().length > 0"
         (click)="launch()">Lançar</button>
-      <button type="button" class="btn btn-link btn-sm" (click)="cancel()">Cancelar</button>
+      <button type="button" class="link" (click)="cancel()">Cancelar</button>
     </div>
+    @if (blocking().length) {
+      <p class="pa-note neg">Falta: {{ blocking().join(', ') }}. Escreva de novo com o que falta.</p>
+    }
+  } @else if (!message() && !error()) {
+    <p class="tokens">Valor, dia, conta e forma de pagamento saem das palavras. A categoria vem do histórico.</p>
   }
 
   @if (message()) {
-    <p class="ok small">{{ message() }}</p>
+    <p class="tokens ok">{{ message() }}</p>
   }
   @if (error()) {
-    <p class="text-danger small mb-0 mt-2">{{ error() }}</p>
+    <p class="tokens neg">{{ error() }}</p>
   }
 </section>
