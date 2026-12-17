@@ -10,6 +10,8 @@ import { sumMoney } from '../../shared/money';
 import { CashForecast } from './cash-forecast/cash-forecast';
 import { FreeBalance } from './free-balance/free-balance';
 import { QuickEntry } from './quick-entry/quick-entry';
+import { FirstStep, FirstSteps } from './first-steps/first-steps';
+import { BankAccountService } from '../bank-accounts/bank-account.service';
 
 interface MonthlyBar {
   label: string;
@@ -27,7 +29,7 @@ interface CategorySlice {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, CashForecast, FreeBalance, QuickEntry],
+  imports: [RouterLink, CashForecast, FreeBalance, QuickEntry, FirstSteps],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -36,10 +38,13 @@ export class Dashboard {
   private recurrenceService = inject(RecurrenceRuleService);
   private categoryService = inject(TransactionCategoryService);
   private currentCompanyService = inject(CurrentCompanyService);
+  private bankAccountService = inject(BankAccountService);
 
   all = signal<Transaction[]>([]);
   categories = signal<TransactionCategory[]>([]);
   recurring = signal<RecurringTransaction[]>([]);
+  /** Quantas contas a empresa tem; null enquanto carrega. */
+  accountCount = signal<number | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
 
@@ -70,6 +75,7 @@ export class Dashboard {
           this.all.set([]);
           this.categories.set([]);
           this.recurring.set([]);
+          this.accountCount.set(null);
         }
         this.loading.set(false);
         if (!companyId) return;
@@ -78,8 +84,9 @@ export class Dashboard {
           transactions: this.transactionService.listByCompany(companyId),
           categories: this.categoryService.listCategoriesByCompany(companyId, true),
           recurring: this.recurrenceService.listNextRecurringByCompany(companyId, 3),
+          accounts: this.bankAccountService.listByCompany(companyId),
         }).subscribe({
-          next: ({ transactions, categories, recurring }) => {
+          next: ({ transactions, categories, recurring, accounts }) => {
             if (this.companyId() !== companyId) return;
             // Num recarregamento (depois de lançar), marca o que chegou agora.
             const known = new Set(this.all().map((m) => m.id));
@@ -87,6 +94,7 @@ export class Dashboard {
             this.all.set(transactions);
             this.categories.set(categories);
             this.recurring.set(recurring);
+            this.accountCount.set(accounts.length);
             this.loading.set(false);
           },
           error: () => {
@@ -101,6 +109,18 @@ export class Dashboard {
 
   /** Lançamentos que chegaram no último recarregamento: entram em Recentes com uma marca. */
   freshIds = signal<ReadonlySet<number>>(new Set());
+
+  /**
+   * Em que passo do começo a pessoa está: 1 sem empresa, 2 sem conta, 3 sem lançamento.
+   * null quando o começo já foi feito (ou enquanto os dados não chegaram).
+   */
+  firstStep = computed<FirstStep | null>(() => {
+    if (!this.companyId()) return 1;
+    const accounts = this.accountCount();
+    if (accounts === null) return null;
+    if (accounts === 0) return 2;
+    return this.transactions().length === 0 ? 3 : null;
+  });
 
   refresh(): void {
     this.version.update(value => value + 1);

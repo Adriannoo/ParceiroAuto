@@ -7,6 +7,13 @@ import br.edu.uniamerica.parceiro_auto.controller.dto.user.UserResponseDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.mapper.UserMapper;
 import br.edu.uniamerica.parceiro_auto.entity.User;
 import br.edu.uniamerica.parceiro_auto.security.JwtService;
+import br.edu.uniamerica.parceiro_auto.controller.dto.user.EmailCodeDTO;
+import br.edu.uniamerica.parceiro_auto.controller.dto.user.EmailResendDTO;
+import br.edu.uniamerica.parceiro_auto.controller.dto.user.VerificationPendingDTO;
+import br.edu.uniamerica.parceiro_auto.exception.EmailNotVerifiedException;
+import br.edu.uniamerica.parceiro_auto.service.EmailDomainChecker;
+import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
+import br.edu.uniamerica.parceiro_auto.service.RegistrationService;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -25,24 +32,54 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserController {
     private final UserService userService;
     private final JwtService jwtService;
+    private final EmailDomainChecker emailDomainChecker;
+    private final RegistrationService registrationService;
+    private final EmailVerificationService emailVerificationService;
 
-    public UserController(UserService userService, JwtService jwtService) {
+    public UserController(UserService userService, JwtService jwtService, EmailDomainChecker emailDomainChecker,
+                          RegistrationService registrationService, EmailVerificationService emailVerificationService) {
         this.userService = userService;
         this.jwtService = jwtService;
+        this.emailDomainChecker = emailDomainChecker;
+        this.registrationService = registrationService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     // Endpoint para criar um novo usuario
-    // Devolve 201 CREATED com o token: o usuario ja entra no sistema sem precisar logar de novo.
+    // Devolve 201 CREATED sem token: a conta so entra depois de confirmar o codigo enviado por e-mail.
     // POST localhost:8080/api/users
     @PostMapping
     @Operation(summary = "Cadastrar usuário")
     @SecurityRequirements // rota publica: no Swagger aparece sem cadeado
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Criado com sucesso", useReturnTypeSchema = true)
-    public ResponseEntity<ApiResponse<AuthResponseDTO>> create(@Valid @RequestBody UserRegistrationDTO dto) {
-        User user = userService.createUser(dto.login(), dto.password(), dto.name());
+    public ResponseEntity<ApiResponse<VerificationPendingDTO>> create(@Valid @RequestBody UserRegistrationDTO dto) {
+        emailDomainChecker.requireReceivesMail(dto.login());
+        User user = registrationService.register(dto.login(), dto.password(), dto.name());
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ApiResponse<>("Usuario criado com sucesso!", authResponse(user)));
+                .body(new ApiResponse<>("Enviamos um código para o seu e-mail.",
+                        new VerificationPendingDTO(user.getLogin(), EmailVerificationService.VALID_MINUTES)));
+    }
+
+    // Confirma o e-mail com o codigo e ja entra no sistema (devolve o token).
+    // POST localhost:8080/api/users/verify-email
+    @PostMapping("/verify-email")
+    @Operation(summary = "Confirmar e-mail com o código")
+    @SecurityRequirements
+    public ResponseEntity<ApiResponse<AuthResponseDTO>> verifyEmail(@Valid @RequestBody EmailCodeDTO dto) {
+        User user = emailVerificationService.confirm(dto.login(), dto.code());
+        return ResponseEntity.ok(new ApiResponse<>("E-mail confirmado!", authResponse(user)));
+    }
+
+    // Reenvia o codigo. Sempre 202, exista a conta ou nao, para nao revelar e-mails cadastrados.
+    // POST localhost:8080/api/users/verify-email/resend
+    @PostMapping("/verify-email/resend")
+    @Operation(summary = "Reenviar o código de confirmação")
+    @SecurityRequirements
+    public ResponseEntity<ApiResponse<Void>> resendCode(@Valid @RequestBody EmailResendDTO dto) {
+        emailVerificationService.resend(dto.login());
+        return ResponseEntity.accepted()
+                .body(new ApiResponse<>("Se o e-mail estiver aguardando confirmação, um novo código foi enviado.", null));
     }
 
     // Endpoint para autenticar um usuario
@@ -56,6 +93,11 @@ public class UserController {
 
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login ou senha invalidos!");
+        }
+        if (!user.isEmailVerified()) {
+            // Senha certa, e-mail pendente: manda um codigo novo (respeitando o intervalo) e avisa o front.
+            emailVerificationService.resend(user.getLogin());
+            throw new EmailNotVerifiedException();
         }
 
         return ResponseEntity.ok(new ApiResponse<>("Login realizado com sucesso!", authResponse(user)));

@@ -31,7 +31,7 @@
           <input id="tradeName" type="text" maxlength="50" class="form-control"
             [class.is-invalid]="isInvalid('tradeName')" formControlName="tradeName" />
           @if (isInvalid('tradeName')) {
-            <div class="invalid-feedback d-block">Informe o nome fantasia com at? 50 caracteres.</div>
+            <div class="invalid-feedback d-block">Informe o nome fantasia com até 50 caracteres.</div>
           }
         </div>
 
@@ -69,6 +69,39 @@
           </div>
         </div>
       </div>
+
+      @if (!editing && businessTypes().length > 0) {
+        <h3 class="section">Tipo de negócio</h3>
+        <div class="row">
+          <div class="col-md-5 mb-3">
+            <label class="form-label" for="businessType">O que a empresa faz</label>
+            <select id="businessType" class="form-select" formControlName="businessType">
+              @for (type of businessTypes(); track type.code) {
+                <option [value]="type.code">{{ type.name }}</option>
+              }
+            </select>
+            @if (selectedType(); as type) {
+              <div class="form-text">{{ type.description }}</div>
+            }
+          </div>
+          @if (selectedType(); as type) {
+            <div class="col-md-7 mb-3 categories-preview" aria-live="polite">
+              <p class="pa-label">Categorias que a empresa vai ganhar</p>
+              @for (group of [{ label: 'Entradas', items: selectedIncome() }, { label: 'Saídas', items: selectedExpenses() }]; track group.label) {
+                <div class="group">
+                  <span class="group-label">{{ group.label }}</span>
+                  <ul>
+                    @for (category of group.items; track category.name) {
+                      <li>{{ category.name }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+              <p class="pa-note">Dá para renomear, desativar ou criar outras depois, em Categorias.</p>
+            </div>
+          }
+        </div>
+      }
 
       <h3 class="section">Enquadramento fiscal</h3>
 

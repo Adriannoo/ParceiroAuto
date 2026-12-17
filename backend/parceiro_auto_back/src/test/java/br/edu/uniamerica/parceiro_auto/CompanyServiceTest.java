@@ -11,7 +11,9 @@ import br.edu.uniamerica.parceiro_auto.entity.enums.TaxRegime;
 import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.repository.CompanyRepository;
+import br.edu.uniamerica.parceiro_auto.service.BusinessTypeService;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
+import br.edu.uniamerica.parceiro_auto.service.CompanyRemoval;
 import br.edu.uniamerica.parceiro_auto.service.CompanyService;
 import br.edu.uniamerica.parceiro_auto.service.TransactionCategoryService;
 import feign.FeignException;
@@ -42,11 +44,15 @@ class CompanyServiceTest {
     private final BrasilApiClient brasilApiClient = mock(BrasilApiClient.class);
     private final TransactionCategoryService categoryService = mock(TransactionCategoryService.class);
     private final CompanyAccessService accessService = mock(CompanyAccessService.class);
+    private final CompanyRemoval removal = mock(CompanyRemoval.class);
+    private final BusinessTypeService businessTypes = mock(BusinessTypeService.class);
     private final CompanyService service = new CompanyService(
             companyRepository,
             brasilApiClient,
             categoryService,
-            accessService
+            accessService,
+            removal,
+            businessTypes
     );
 
     private CompanyRequestDTO request;
@@ -352,6 +358,7 @@ class CompanyServiceTest {
 
         // Assert
         verify(companyRepository).findById(COMPANY_ID);
+        verify(removal).removeSetupData(company);
         verify(companyRepository).delete(company);
         verifyNoMoreInteractions(companyRepository);
         verifyNoInteractions(accessService, categoryService, brasilApiClient);
@@ -401,7 +408,7 @@ class CompanyServiceTest {
         // Arrange: os campos posteriores nao sao usados, pois a natureza e obrigatoria.
         request = new CompanyRequestDTO(NORMALIZED_CNPJ, "Empresa", "Empresa", null, null,
                 TaxRegime.SIMPLES_NACIONAL, CompanySize.ME, "85801-000", "Rua", "1", null,
-                "Centro", "Cascavel", "PR", "45999999999", "teste@example.com", true);
+                "Centro", "Cascavel", "PR", "45999999999", "teste@example.com", true, null);
 
         // Act & Assert
         assertThatThrownBy(() -> service.createCompany(request, OWNER_ID))
@@ -445,7 +452,8 @@ class CompanyServiceTest {
                 state,
                 "(45) 3030-1234",
                 " oficina@example.com ",
-                active
+                active,
+                null
         );
     }
 

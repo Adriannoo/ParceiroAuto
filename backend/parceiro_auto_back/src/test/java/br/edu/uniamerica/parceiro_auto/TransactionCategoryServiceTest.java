@@ -1,5 +1,7 @@
 package br.edu.uniamerica.parceiro_auto;
 
+import br.edu.uniamerica.parceiro_auto.entity.BusinessType;
+import br.edu.uniamerica.parceiro_auto.entity.BusinessTypeCategory;
 import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.TransactionCategory;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
@@ -81,8 +83,13 @@ class TransactionCategoryServiceTest {
     }
 
     @Test
-    void createsTenActiveDefaultCategoriesWithExpectedNamesAndTypes() {
+    void createsActiveCategoriesFromTheChosenBusinessTypeInOrder() {
         // Arrange
+        BusinessType crafts = new BusinessType();
+        crafts.setCode("ARTESANATO");
+        crafts.getCategories().add(template(crafts, "Vendas em feiras", TransactionType.ENTRADA));
+        crafts.getCategories().add(template(crafts, "Matéria-prima", TransactionType.SAIDA));
+        company.setBusinessType(crafts);
         when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
@@ -95,20 +102,31 @@ class TransactionCategoryServiceTest {
         verify(repository).saveAll(captor.capture());
         List<TransactionCategory> saved = new java.util.ArrayList<>();
         captor.getValue().forEach(saved::add);
-        assertThat(saved).hasSize(10)
-                .extracting(TransactionCategory::getName)
-                .containsExactly("Vendas", "Servicos", "Pecas", "Fornecedores", "Salarios",
-                        "Impostos", "Aluguel", "Energia", "Manutencao", "Outros");
+        assertThat(saved).extracting(TransactionCategory::getName, TransactionCategory::getType)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Vendas em feiras", TransactionType.ENTRADA),
+                        org.assertj.core.groups.Tuple.tuple("Matéria-prima", TransactionType.SAIDA));
         assertThat(saved).allSatisfy(category -> {
             assertThat(category.getCompany()).isSameAs(company);
             assertThat(category.isActive()).isTrue();
         });
-        assertThat(saved).filteredOn(category -> category.getType() == TransactionType.ENTRADA)
-                .extracting(TransactionCategory::getName)
-                .containsExactly("Vendas", "Servicos", "Pecas");
-        assertThat(saved).filteredOn(category -> category.getType() == TransactionType.SAIDA)
-                .hasSize(7);
-        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void companyWithoutBusinessTypeGetsNoCategories() {
+        // Act
+        service.createDefaults(company);
+
+        // Assert
+        verifyNoInteractions(repository);
+    }
+
+    private static BusinessTypeCategory template(BusinessType type, String name, TransactionType kind) {
+        BusinessTypeCategory category = new BusinessTypeCategory();
+        category.setBusinessType(type);
+        category.setName(name);
+        category.setType(kind);
+        return category;
     }
 
     @Test

@@ -30,7 +30,7 @@
 
       <div class="field-group">
         <label for="email">E-mail</label>
-        <input id="email" type="email" placeholder="nome@empresa.com" formControlName="email"
+        <input id="email" type="email" placeholder="nome@empresa.com.br" autocomplete="email" formControlName="email"
           [disabled]="loading()" />
       </div>
 
@@ -38,13 +38,20 @@
         Informe seu e-mail.
       </div>
 
-      <div class="error-message" *ngIf="formSubmitted() && emailControl?.invalid && emailControl?.hasError('email')">
-        E-mail inválido. Use um formato válido.
+      <div class="error-message" *ngIf="formSubmitted() && emailControl?.invalid && emailControl?.hasError('pattern')">
+        Informe um e-mail válido, como nome@empresa.com.br.
       </div>
+
+      @if (emailSuggestion(); as suggestion) {
+        <p class="email-suggestion" aria-live="polite">
+          Quis dizer <strong>{{ suggestion }}</strong>?
+          <button type="button" class="auth-inline" (click)="useSuggestion(suggestion)">Usar este</button>
+        </p>
+      }
 
       <div class="field-group">
         <label for="password">Senha</label>
-        <input id="password" type="password" placeholder="Sua senha" formControlName="password"
+        <input id="password" type="password" placeholder="Crie uma senha forte" autocomplete="new-password" formControlName="password"
           [disabled]="loading()" />
       </div>
 
@@ -53,9 +60,20 @@
         Informe sua senha.
       </div>
 
+      <div class="password-meter" aria-hidden="true">
+        <i [style.transform]="'scaleX(' + metCount() / rules.length + ')'"></i>
+      </div>
+      <ul class="password-rules" aria-label="Regras da senha">
+        @for (rule of rules; track rule.key) {
+          <li [class.met]="ruleMet(rule.test)">
+            {{ rule.label }}<span class="visually-hidden">{{ ruleMet(rule.test) ? ': ok' : ': falta' }}</span>
+          </li>
+        }
+      </ul>
+
       <div class="error-message"
-        *ngIf="formSubmitted() && passwordControl?.invalid && passwordControl?.hasError('minlength')">
-        Sua senha deve ter no mínimo 6 caracteres.
+        *ngIf="formSubmitted() && passwordControl?.hasError('weakPassword')">
+        A senha ainda não cumpre todas as regras acima.
       </div>
 
       <div class="field-group">
@@ -73,11 +91,11 @@
         As senhas não coincidem.
       </div>
 
-      <button type="submit" class="register-btn" [disabled]="loading()">
+      <button type="submit" class="auth-submit" [disabled]="loading()">
         {{ loading() ? 'Cadastrando...' : 'Cadastrar' }}
       </button>
 
-      <button type="button" class="back-btn" routerLink="/login" [disabled]="loading()">
+      <button type="button" class="auth-link" routerLink="/login" [disabled]="loading()">
         Voltar para o login
       </button>
     </form>

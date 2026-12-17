@@ -1,8 +1,8 @@
-﻿import { HttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, map, tap } from 'rxjs';
 import { ApiResponse } from '../../models/api-response.model';
-import {Company, CompanyLookup, CompanyRequest} from './company.model';
+import { BusinessType, Company, CompanyLookup, CompanyRequest } from './company.model';
 import { environment } from '../../../environments/environment';
 
 
@@ -12,6 +12,13 @@ export class CompanyService {
   private changes = new Subject<void>();
   readonly companiesChanged = this.changes.asObservable();
   private readonly apiUrl = `${environment.apiUrl}/companies`;
+
+  /** Tipos de negócio oferecidos no cadastro, com as categorias de cada um. */
+  businessTypes(): Observable<BusinessType[]> {
+    return this.http.get<ApiResponse<BusinessType[]>>(`${environment.apiUrl}/business-types`).pipe(
+      map(response => response.dados)
+    );
+  }
 
   list(): Observable<Company[]> {
     return this.http.get<ApiResponse<Company[]>>(this.apiUrl).pipe(

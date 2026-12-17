@@ -59,14 +59,34 @@ class TransactionAtomicityTest {
         assertThat(categories.findById(categoryId).orElseThrow().isActive()).isFalse();
     }
 
+    @Autowired BusinessTypeRepository businessTypes;
+
     @Test
     void newCompanyReceivesDefaultCategoriesAtCreation() {
+        // Sem Flyway aqui: o tipo "Geral" da migration V6 e criado pelo teste.
+        if (businessTypes.findByCodeAndActiveTrue("GERAL").isEmpty()) {
+            BusinessType general = new BusinessType();
+            general.setCode("GERAL");
+            general.setName("Geral");
+            general.setDescription("Para qualquer negócio.");
+            general.setPosition(1);
+            for (String name : new String[] {"Vendas", "Impostos"}) {
+                BusinessTypeCategory category = new BusinessTypeCategory();
+                category.setBusinessType(general);
+                category.setName(name);
+                category.setType(name.equals("Vendas") ? TransactionType.ENTRADA : TransactionType.SAIDA);
+                category.setPosition(general.getCategories().size() + 1);
+                general.getCategories().add(category);
+            }
+            businessTypes.saveAndFlush(general);
+        }
         var dto = new br.edu.uniamerica.parceiro_auto.controller.dto.company.CompanyRequestDTO(
                 "11222333000181", "Teste", "Teste", null, LegalNature.LTDA,
                 TaxRegime.SIMPLES_NACIONAL, CompanySize.ME, "85800-000", "Rua", "1",
-                null, "Centro", "Cascavel", "PR", "45999999999", "teste@example.com", true);
+                null, "Centro", "Cascavel", "PR", "45999999999", "teste@example.com", true, null);
         var company = companyService.createCompany(dto, testUserId);
-        assertThat(categoryService.findActiveByCompany(company)).hasSize(10);
+        assertThat(categoryService.findActiveByCompany(company)).extracting(TransactionCategory::getName)
+                .containsExactly("Impostos", "Vendas");
         assertThat(userCompanies.existsByCompany_IdAndUser_Id(company.getId(), testUserId)).isTrue();
     }
 

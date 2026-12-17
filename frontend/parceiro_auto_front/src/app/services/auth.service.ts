@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
-import { AuthResponse, User, UserRegistration } from '../models/user.model';
+import { AuthResponse, User, UserRegistration, VerificationPending } from '../models/user.model';
 import { ApiResponse } from '../models/api-response.model';
 import { environment } from '../../environments/environment';
 
@@ -18,6 +18,13 @@ function readAuthResponse(response: ApiResponse<AuthResponse>): AuthResponse {
   return { token, user };
 }
 
+/** Senha certa, mas o e-mail ainda não foi confirmado: a tela do código deve abrir. */
+export class EmailNotConfirmedError extends Error {
+  constructor(readonly email: string, message: string) {
+    super(message);
+  }
+}
+
 /** Converte um erro HTTP numa mensagem para mostrar na tela. */
 export function apiErrorMessage(error: HttpErrorResponse): string {
   if (error.status === 0) return 'Servidor fora do ar. Tente novamente em instantes.';
@@ -25,6 +32,11 @@ export function apiErrorMessage(error: HttpErrorResponse): string {
   const validation = error.status === 400 && error.error?.dados;
   if (validation) return Object.values(validation).join(' ');
   return error.error?.mensagem || 'Não foi possível acessar o servidor. Tente novamente.';
+}
+
+// E-mail não diferencia maiúsculas: a API grava e busca o login sempre em minúsculas.
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
 @Injectable({ providedIn: 'root' })
@@ -39,11 +51,29 @@ export class AuthService {
   }
 
   login(email: string, password: string): Observable<User> {
-    return this.authenticate('/login', { login: email.trim(), password });
+    return this.authenticate('/login', { login: normalizeEmail(email), password });
   }
 
-  register(data: UserRegistration): Observable<User> {
-    return this.authenticate('', { login: data.email.trim(), password: data.password, name: data.name.trim() });
+  /** Cria a conta; ela só entra depois de confirmar o código enviado por e-mail. */
+  register(data: UserRegistration): Observable<VerificationPending> {
+    const body = { login: normalizeEmail(data.email), password: data.password, name: data.name.trim() };
+    return this.http.post<ApiResponse<VerificationPending>>(this.apiUrl, body).pipe(
+      map(response => response.dados),
+      catchError(error => throwError(() => new Error(apiErrorMessage(error)))),
+    );
+  }
+
+  /** Confirma o e-mail com o código; a resposta já traz o token, então entra direto. */
+  confirmEmail(email: string, code: string): Observable<User> {
+    return this.authenticate('/verify-email', { login: normalizeEmail(email), code: code.trim() });
+  }
+
+  /** Pede um código novo. O servidor responde igual exista a conta ou não. */
+  resendCode(email: string): Observable<void> {
+    return this.http.post<ApiResponse<null>>(`${this.apiUrl}/verify-email/resend`, { login: normalizeEmail(email) }).pipe(
+      map(() => undefined),
+      catchError(error => throwError(() => new Error(apiErrorMessage(error)))),
+    );
   }
 
   private authenticate(path: string, body: object): Observable<User> {
@@ -56,6 +86,10 @@ export class AuthService {
       map(({ user }) => user),
       catchError(error => {
         this.clearSession();
+        if (error instanceof HttpErrorResponse && error.status === 403 && error.error?.dados === 'EMAIL_NAO_CONFIRMADO') {
+          const login = (body as { login: string }).login;
+          return throwError(() => new EmailNotConfirmedError(login, apiErrorMessage(error)));
+        }
         const message = error instanceof HttpErrorResponse ? apiErrorMessage(error) : error.message;
         return throwError(() => new Error(message));
       }),

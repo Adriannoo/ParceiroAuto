@@ -10,6 +10,12 @@ export interface UserRegistration {
   password: string;
 }
 
+/** Resposta do cadastro: a conta espera o código enviado por e-mail. */
+export interface VerificationPending {
+  login: string;
+  codeValidMinutes: number;
+}
+
 export interface AuthResponse {
   token: string;
   user: User;

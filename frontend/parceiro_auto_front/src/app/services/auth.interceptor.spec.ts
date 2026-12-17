@@ -69,6 +69,13 @@ describe('Interceptor JWT', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('403 de e-mail nao confirmado no login nao mostra aviso de permissao', () => {
+    client.post(`${api}/users/login`, {}).subscribe({ error: () => undefined });
+    http.expectOne(`${api}/users/login`).flush({ mensagem: 'Confirme o e-mail', dados: 'EMAIL_NAO_CONFIRMADO' }, { status: 403, statusText: 'Forbidden' });
+    expect(TestBed.inject(ToastService).current()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('status 0 avisa servidor fora do ar e mantem o token', async () => {
     localStorage.setItem(TOKEN_KEY, 'abc');
     client.get(`${api}/companies`).subscribe({ error: () => undefined });

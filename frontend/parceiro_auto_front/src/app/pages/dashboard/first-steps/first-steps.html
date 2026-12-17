@@ -1,0 +1,54 @@
+@if (step() === 1) {
+  <section class="start" aria-labelledby="first-steps-title">
+    <div class="intro">
+      <p class="pa-label">Passo 1 de 3</p>
+      <h1 id="first-steps-title">Comece pelo CNPJ da empresa.</h1>
+      <p class="lead">
+        A gente busca razão social, endereço e telefone na Receita. Você só confere e salva.
+        Leva menos de um minuto.
+      </p>
+      <form class="cnpj" (submit)="$event.preventDefault(); searchCnpj()">
+        <label class="pa-label" for="first-steps-cnpj">CNPJ</label>
+        <div class="row">
+          <input
+            id="first-steps-cnpj"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="00.000.000/0000-00"
+            (input)="onCnpjInput($event)" />
+          <button type="submit" class="btn btn-primary" [disabled]="cnpjDigits().length !== 14">Buscar</button>
+        </div>
+      </form>
+      <p class="pa-note">Ainda sem CNPJ? <a routerLink="/companies/new" class="link">Preencher à mão</a></p>
+    </div>
+    <ol class="trail">
+      @for (item of steps; track item.n) {
+        <li [class.now]="item.n === step()" [class.later]="item.n > step()">
+          <span class="n" aria-hidden="true">{{ item.n }}</span>
+          <div>
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.text }}</span>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+} @else {
+  <section class="next" aria-labelledby="first-steps-next">
+    <ol class="dots" aria-label="Progresso do começo">
+      @for (item of steps; track item.n) {
+        <li [class.done]="item.n < step()" [class.now]="item.n === step()">
+          <span class="visually-hidden">Passo {{ item.n }}: {{ item.title }}{{ item.n < step() ? ', feito' : '' }}</span>
+        </li>
+      }
+    </ol>
+    <div class="body">
+      <p class="pa-label">Passo {{ step() }} de 3</p>
+      <h2 id="first-steps-next">{{ current().title }}</h2>
+      <p>{{ current().text }}</p>
+    </div>
+    @if (step() === 2) {
+      <a routerLink="/bank-accounts/new" class="btn btn-primary">Cadastrar conta</a>
+    }
+  </section>
+}

@@ -37,6 +37,10 @@ public class User {
   @Column(nullable = false, length = 255)
   private String password;
 
+  // Conta nova so entra depois de confirmar o codigo enviado por e-mail.
+  @Column(name = "email_verified", nullable = false)
+  private boolean emailVerified;
+
   @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
   private List<UserCompany> userCompanies;
 }

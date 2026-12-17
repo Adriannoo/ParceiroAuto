@@ -8,6 +8,14 @@ export class CurrentCompanyService {
 
   currentCompanyId = this.currentCompanyIdSignal.asReadonly();
 
+  /** Quantas empresas ativas a pessoa tem; null até a lista chegar. */
+  private companyCountSignal = signal<number | null>(null);
+  companyCount = this.companyCountSignal.asReadonly();
+
+  setCompanyCount(count: number): void {
+    this.companyCountSignal.set(count);
+  }
+
   setCurrentCompanyId(companyId: number | null): void {
     companyId = Number.isSafeInteger(companyId) && companyId! > 0 ? companyId : null;
     this.currentCompanyIdSignal.set(companyId);

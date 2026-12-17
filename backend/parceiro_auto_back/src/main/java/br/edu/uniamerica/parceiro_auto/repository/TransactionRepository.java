@@ -20,6 +20,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     List<Transaction> findByCompanyOrderByDateDescIdDesc(Company company);
 
+    boolean existsByCompany(Company company);
+
     // O Pageable aplica o limite no banco, sem carregar toda a lista em memoria.
     List<Transaction> findByCompanyOrderByDateDescIdDesc(Company company, Pageable pageable);
 

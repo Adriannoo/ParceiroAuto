@@ -175,13 +175,16 @@ describe('Contexto operacional e contratos frontend-backend', () => {
     const old = http.expectOne(api + '/transactions/company/1');
     const oldCategories = http.expectOne(api + '/transaction-categories/company/1?includeInactive=true');
     const oldRecurring = http.expectOne(api + '/recurrence-rules/company/1/next?limit=3');
+    const oldAccounts = http.expectOne(api + '/bank-accounts/company/1');
     context.setCurrentCompanyId(2);
     fixture.detectChanges();
-    expect(old.cancelled && oldCategories.cancelled && oldRecurring.cancelled).toBe(true);
+    expect(old.cancelled && oldCategories.cancelled && oldRecurring.cancelled && oldAccounts.cancelled).toBe(true);
     flush('/transactions/company/2', [transaction(2)]);
     flush('/transaction-categories/company/2?includeInactive=true', [category(2)]);
     flush('/recurrence-rules/company/2/next?limit=3', [recurrence(2)]);
+    flush('/bank-accounts/company/2', [account(2)]);
     expect(fixture.componentInstance.accumulatedBalance()).toBe(150);
+    expect(fixture.componentInstance.firstStep()).toBeNull();
     expect(fixture.componentInstance.recent()[0].companyId).toBe(2);
     context.setCurrentCompanyId(null);
     fixture.detectChanges();
