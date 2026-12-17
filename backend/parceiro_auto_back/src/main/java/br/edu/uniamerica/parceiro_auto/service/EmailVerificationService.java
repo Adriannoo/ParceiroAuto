@@ -5,9 +5,10 @@ import br.edu.uniamerica.parceiro_auto.entity.User;
 import br.edu.uniamerica.parceiro_auto.exception.InvalidVerificationCodeException;
 import br.edu.uniamerica.parceiro_auto.repository.EmailVerificationRepository;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
-import br.edu.uniamerica.parceiro_auto.service.mail.VerificationMailer;
+import br.edu.uniamerica.parceiro_auto.service.mail.VerificationCodeIssued;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,11 +39,11 @@ public class EmailVerificationService {
     private final EmailVerificationRepository verificationRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final VerificationMailer mailer;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    // Chamado no cadastro, na mesma transacao: se o e-mail nao sair, o cadastro e desfeito.
+    // Chamado no cadastro, na mesma transacao. O e-mail sai depois do commit (VerificationMailListener).
     public void start(User user) {
         issue(user, new EmailVerification());
     }
@@ -102,7 +103,8 @@ public class EmailVerificationService {
         verification.setExpiresAt(now.plus(Duration.ofMinutes(VALID_MINUTES)));
         verification.setAttempts(0);
         verificationRepository.save(verification);
-        mailer.sendCode(user.getLogin(), user.getName() == null ? user.getLogin() : user.getName(), code, VALID_MINUTES);
+        events.publishEvent(new VerificationCodeIssued(user.getLogin(),
+                user.getName() == null ? user.getLogin() : user.getName(), code, VALID_MINUTES));
     }
 
     private User findUser(String login) {

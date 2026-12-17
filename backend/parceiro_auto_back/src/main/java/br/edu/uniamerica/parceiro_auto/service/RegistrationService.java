@@ -5,7 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Cadastro completo: cria a conta sem confirmacao e envia o codigo, tudo ou nada.
+// Cadastro completo: cria a conta sem confirmacao e gera o codigo na mesma transacao.
+// O e-mail sai depois do commit, em segundo plano.
 @Service
 @RequiredArgsConstructor
 public class RegistrationService {

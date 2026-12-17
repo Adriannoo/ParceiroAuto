@@ -6,7 +6,8 @@ import br.edu.uniamerica.parceiro_auto.exception.InvalidVerificationCodeExceptio
 import br.edu.uniamerica.parceiro_auto.repository.EmailVerificationRepository;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
 import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
-import br.edu.uniamerica.parceiro_auto.service.mail.VerificationMailer;
+import br.edu.uniamerica.parceiro_auto.service.mail.VerificationCodeIssued;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -30,10 +31,10 @@ class EmailVerificationServiceTest {
 
     private final EmailVerificationRepository verifications = mock(EmailVerificationRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final VerificationMailer mailer = mock(VerificationMailer.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-17T12:00:00Z"));
     private final EmailVerificationService service = new EmailVerificationService(
-            verifications, users, new BCryptPasswordEncoder(4), mailer, clock);
+            verifications, users, new BCryptPasswordEncoder(4), events, clock);
 
     private User user;
     private EmailVerification stored;
@@ -107,11 +108,11 @@ class EmailVerificationServiceTest {
 
         clock.advance(Duration.ofSeconds(59));
         service.resend("ana@empresa.com.br");
-        verify(mailer, times(1)).sendCode(any(), any(), any(), anyInt());
+        verify(events, times(1)).publishEvent(any(VerificationCodeIssued.class));
 
         clock.advance(Duration.ofSeconds(1));
         service.resend("ana@empresa.com.br");
-        verify(mailer, times(2)).sendCode(any(), any(), any(), anyInt());
+        verify(events, times(2)).publishEvent(any(VerificationCodeIssued.class));
         assertThat(stored.getAttempts()).isZero();
     }
 
@@ -121,14 +122,18 @@ class EmailVerificationServiceTest {
         user.setEmailVerified(true);
         service.resend("ana@empresa.com.br");
 
-        verifyNoInteractions(mailer);
+        verifyNoInteractions(events);
         verify(verifications, never()).save(any());
     }
 
     private String sentCode() {
-        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(mailer, atLeastOnce()).sendCode(eq("ana@empresa.com.br"), eq("Ana"), code.capture(), eq(10));
-        return code.getValue();
+        ArgumentCaptor<VerificationCodeIssued> event = ArgumentCaptor.forClass(VerificationCodeIssued.class);
+        verify(events, atLeastOnce()).publishEvent(event.capture());
+        assertThat(event.getValue().email()).isEqualTo("ana@empresa.com.br");
+        assertThat(event.getValue().name()).isEqualTo("Ana");
+        assertThat(event.getValue().validMinutes()).isEqualTo(10);
+        assertThat(event.getValue().toString()).doesNotContain(event.getValue().code());
+        return event.getValue().code();
     }
 
     private static final class MutableClock extends Clock {

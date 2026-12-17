@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -107,13 +108,15 @@ class UserAuthenticationTest {
     }
 
     @Test
-    void failedMailUndoesTheRegistration() throws Exception {
+    void failedMailKeepsTheAccountPendingAndDoesNotBreakTheRegistration() throws Exception {
         doThrow(new MailDeliveryException()).when(mailer).sendCode(eq("sem-envio@example.com"), any(), any(), anyInt());
 
+        // O e-mail sai depois da resposta: o cadastro responde 201 mesmo com o SMTP fora.
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"sem-envio@example.com\",\"password\":\"Senha@123\",\"name\":\"X\"}"))
-                .andExpect(status().isServiceUnavailable());
-        assertThat(users.findByLogin("sem-envio@example.com")).isNull();
+                .andExpect(status().isCreated());
+        verify(mailer, timeout(5000)).sendCode(eq("sem-envio@example.com"), any(), any(), anyInt());
+        assertThat(users.findByLogin("sem-envio@example.com").isEmailVerified()).isFalse();
     }
 
     // Toda rota da API, fora cadastro e login, exige token.
@@ -196,7 +199,8 @@ class UserAuthenticationTest {
 
     private String lastCodeSentTo(String login) {
         ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(mailer, atLeastOnce()).sendCode(eq(login), any(), code.capture(), anyInt());
+        // O envio e assincrono (depois do commit): espera ate a chamada chegar.
+        verify(mailer, timeout(5000).atLeastOnce()).sendCode(eq(login), any(), code.capture(), anyInt());
         return code.getValue();
     }
 

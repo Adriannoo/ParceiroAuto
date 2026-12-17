@@ -27,6 +27,11 @@ public class SmtpVerificationMailer implements VerificationMailer {
 
     @Override
     public void sendCode(String email, String name, String code, int validMinutes) {
+        if (from.isBlank()) {
+            // Sem remetente a mensagem nem chega a ser montada ("Could not parse mail").
+            log.error("Falha ao enviar o codigo de confirmacao: MAIL_FROM nao definido");
+            throw new MailDeliveryException();
+        }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);

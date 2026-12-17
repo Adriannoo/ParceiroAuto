@@ -14,7 +14,6 @@ import br.edu.uniamerica.parceiro_auto.exception.EmailNotVerifiedException;
 import br.edu.uniamerica.parceiro_auto.service.EmailDomainChecker;
 import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
 import br.edu.uniamerica.parceiro_auto.service.RegistrationService;
-import br.edu.uniamerica.parceiro_auto.service.mail.MailDeliveryException;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -97,11 +96,7 @@ public class UserController {
         }
         if (!user.isEmailVerified()) {
             // Senha certa, e-mail pendente: manda um codigo novo (respeitando o intervalo) e avisa o front.
-            try {
-                emailVerificationService.resend(user.getLogin());
-            } catch (MailDeliveryException ex) {
-                // O aviso de e-mail pendente vale mesmo se o reenvio falhar; a tela permite pedir de novo.
-            }
+            emailVerificationService.resend(user.getLogin());
             throw new EmailNotVerifiedException();
         }
 
