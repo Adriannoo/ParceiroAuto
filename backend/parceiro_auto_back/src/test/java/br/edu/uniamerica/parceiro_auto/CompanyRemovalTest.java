@@ -4,6 +4,7 @@ import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.TaxSetting;
 import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.repository.BankAccountRepository;
+import br.edu.uniamerica.parceiro_auto.repository.CompanyInviteRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TaxSettingRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TransactionCategoryRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TransactionRepository;
@@ -26,7 +27,8 @@ class CompanyRemovalTest {
     private final TransactionCategoryRepository categories = mock(TransactionCategoryRepository.class);
     private final UserCompanyRepository links = mock(UserCompanyRepository.class);
     private final TaxSettingRepository taxSettings = mock(TaxSettingRepository.class);
-    private final CompanyRemoval removal = new CompanyRemoval(accounts, transactions, categories, links, taxSettings);
+    private final CompanyInviteRepository invites = mock(CompanyInviteRepository.class);
+    private final CompanyRemoval removal = new CompanyRemoval(accounts, transactions, categories, links, taxSettings, invites);
     private final Company company = new Company();
 
     @Test
@@ -56,6 +58,7 @@ class CompanyRemovalTest {
         verify(taxSettings).delete(setting);
         verify(categories).deleteAll(List.of());
         verify(links).deleteByCompany(company);
+        verify(invites).deleteByCompany(company);
     }
 
     @Test
@@ -66,5 +69,6 @@ class CompanyRemovalTest {
 
         verify(taxSettings, never()).delete(any());
         verify(links).deleteByCompany(company);
+        verify(invites).deleteByCompany(company);
     }
 }

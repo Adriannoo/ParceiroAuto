@@ -1,0 +1,58 @@
+<main class="login-page">
+  <section class="login-card" aria-label="Entrar com código">
+    <div class="logo">
+      <app-logo />
+    </div>
+    <h1>Entrar com código</h1>
+    @if (!codeSent()) {
+      <p class="subtitle">Sem senha: mandamos um código de 6 números para o seu e-mail.</p>
+    } @else {
+      <p class="subtitle">
+        Se <strong>{{ email() }}</strong> tiver uma conta, o código chega em instantes. Ele vale por 10 minutos.
+      </p>
+    }
+
+    @if (error()) {
+      <div class="error-banner" role="alert">
+        <p>{{ error() }}</p>
+      </div>
+    }
+
+    @if (!codeSent()) {
+      <form (ngSubmit)="sendCode()">
+        <div class="field-group">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="nome@empresa.com"
+            [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="loading()" />
+        </div>
+        <button type="submit" class="auth-submit" [disabled]="loading()">
+          {{ loading() ? 'Enviando…' : 'Mandar código' }}
+        </button>
+      </form>
+    } @else {
+      <form (ngSubmit)="confirm()">
+        <div class="field-group">
+          <label for="code">Código</label>
+          <input #codeInput id="code" name="code" class="code-input" type="text" inputmode="numeric"
+            autocomplete="one-time-code" maxlength="6" placeholder="000000"
+            [ngModel]="code()" (ngModelChange)="onCodeInput($event)" [disabled]="loading()" />
+        </div>
+        <button type="submit" class="auth-submit" [disabled]="loading() || code().length !== 6">
+          {{ loading() ? 'Entrando…' : 'Entrar' }}
+        </button>
+      </form>
+
+      <div class="code-actions">
+        @if (canResend()) {
+          <button type="button" class="auth-inline" (click)="sendCode()">Reenviar código</button>
+        } @else {
+          <span class="wait">Reenviar em {{ countdown() }}</span>
+        }
+        <button type="button" class="auth-inline" (click)="useAnotherEmail()">Usar outro e-mail</button>
+      </div>
+      <p class="help-text">Não chegou? Confira a caixa de spam ou de promoções.</p>
+    }
+
+    <p class="alt-entry"><a routerLink="/login" class="auth-inline">Entrar com a senha</a></p>
+  </section>
+</main>

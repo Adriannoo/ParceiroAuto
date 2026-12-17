@@ -6,7 +6,8 @@ import br.edu.uniamerica.parceiro_auto.exception.InvalidVerificationCodeExceptio
 import br.edu.uniamerica.parceiro_auto.repository.EmailVerificationRepository;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
 import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
-import br.edu.uniamerica.parceiro_auto.service.mail.VerificationCodeIssued;
+import br.edu.uniamerica.parceiro_auto.entity.enums.CodePurpose;
+import br.edu.uniamerica.parceiro_auto.service.mail.MailRequested;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -109,11 +109,11 @@ class EmailVerificationServiceTest {
 
         clock.advance(Duration.ofSeconds(59));
         service.resend("ana@empresa.com.br");
-        verify(events, times(1)).publishEvent(any(VerificationCodeIssued.class));
+        verify(events, times(1)).publishEvent(any(MailRequested.class));
 
         clock.advance(Duration.ofSeconds(1));
         service.resend("ana@empresa.com.br");
-        verify(events, times(2)).publishEvent(any(VerificationCodeIssued.class));
+        verify(events, times(2)).publishEvent(any(MailRequested.class));
         assertThat(stored.getAttempts()).isZero();
     }
 
@@ -133,19 +133,19 @@ class EmailVerificationServiceTest {
         service.resend("ana@empresa.com.br");
         clock.advance(Duration.ofMinutes(1));
         service.resend("ana@empresa.com.br");
-        verify(events, times(3)).publishEvent(any(VerificationCodeIssued.class));
+        verify(events, times(3)).publishEvent(any(MailRequested.class));
 
         // Quarto pedido na mesma hora: ignorado, e as tentativas do codigo atual nao voltam a zero.
         stored.setAttempts(5);
         clock.advance(Duration.ofMinutes(1));
         service.resend("ana@empresa.com.br");
-        verify(events, times(3)).publishEvent(any(VerificationCodeIssued.class));
+        verify(events, times(3)).publishEvent(any(MailRequested.class));
         assertThat(stored.getAttempts()).isEqualTo(5);
 
         // Uma hora depois do primeiro envio a janela recomeca.
         clock.advance(Duration.ofMinutes(57));
         service.resend("ana@empresa.com.br");
-        verify(events, times(4)).publishEvent(any(VerificationCodeIssued.class));
+        verify(events, times(4)).publishEvent(any(MailRequested.class));
         assertThat(stored.getAttempts()).isZero();
         assertThat(stored.getSends()).isEqualTo(1);
     }
@@ -209,12 +209,81 @@ class EmailVerificationServiceTest {
     }
 
     private String sentCode() {
-        ArgumentCaptor<VerificationCodeIssued> event = ArgumentCaptor.forClass(VerificationCodeIssued.class);
+        ArgumentCaptor<MailRequested> event = ArgumentCaptor.forClass(MailRequested.class);
         verify(events, atLeastOnce()).publishEvent(event.capture());
-        assertThat(event.getValue().email()).isEqualTo("ana@empresa.com.br");
-        assertThat(event.getValue().validMinutes()).isEqualTo(10);
-        assertThat(event.getValue().toString()).doesNotContain(event.getValue().code());
-        return event.getValue().code();
+        MailRequested mail = event.getValue();
+        assertThat(mail.email()).isEqualTo(stored.getTargetEmail() != null ? stored.getTargetEmail() : "ana@empresa.com.br");
+        String code = mail.subject().substring(0, 6);
+        assertThat(code).matches("\\d{6}");
+        assertThat(mail.toString()).doesNotContain(code);
+        return code;
+    }
+
+    @Test
+    void firstCodeForAPurposeCreatesTheRowAndConsumeChecksThePurpose() {
+        assertThat(service.requestCode(user, CodePurpose.LOGIN, null)).isTrue();
+        String code = sentCode();
+        assertThat(stored.getPurpose()).isEqualTo(CodePurpose.LOGIN);
+
+        // O codigo de entrar nao serve para trocar a senha.
+        assertThatThrownBy(() -> service.consume(user, CodePurpose.RESET_PASSWORD, code))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        assertThat(service.consume(user, CodePurpose.LOGIN, code)).isSameAs(stored);
+        verify(verifications).delete(stored);
+    }
+
+    @Test
+    void codeForTheNewAddressGoesToTheNewAddressAndOwnerRecoveryLastsADay() {
+        service.requestCode(user, CodePurpose.OWNER_RECOVERY, "nova@empresa.com.br");
+
+        assertThat(sentCode()).hasSize(6);
+        assertThat(stored.getTargetEmail()).isEqualTo("nova@empresa.com.br");
+        assertThat(stored.getExpiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(24)));
+    }
+
+    @Test
+    void pendingOwnerRecoveryIsNotReplacedByAnotherKindOfCodeUntilItExpires() {
+        service.requestCode(user, CodePurpose.OWNER_RECOVERY, "nova@empresa.com.br");
+        clock.advance(Duration.ofMinutes(5));
+
+        assertThat(service.requestCode(user, CodePurpose.RESET_PASSWORD, null)).isFalse();
+        assertThat(stored.getPurpose()).isEqualTo(CodePurpose.OWNER_RECOVERY);
+
+        clock.advance(Duration.ofHours(25));
+        assertThat(service.requestCode(user, CodePurpose.RESET_PASSWORD, null)).isTrue();
+        assertThat(stored.getPurpose()).isEqualTo(CodePurpose.RESET_PASSWORD);
+    }
+
+    @Test
+    void ownerRecoveryIsFoundByTheNewAddressAndCancelledOnPasswordLogin() {
+        assertThat(service.findOwnerRecovery(null)).isEmpty();
+        assertThat(service.findOwnerRecovery(" ")).isEmpty();
+        service.requestCode(user, CodePurpose.OWNER_RECOVERY, "nova@empresa.com.br");
+        when(verifications.findByPurposeAndTarget(CodePurpose.OWNER_RECOVERY, "nova@empresa.com.br"))
+                .thenReturn(java.util.List.of(stored));
+
+        assertThat(service.findOwnerRecovery(" Nova@Empresa.com.br ")).contains(user);
+
+        service.cancelOwnerRecovery(user);
+        verify(verifications).delete(stored);
+    }
+
+    @Test
+    void cancelOwnerRecoveryLeavesOtherCodesAlone() {
+        service.requestCode(user, CodePurpose.LOGIN, null);
+
+        service.cancelOwnerRecovery(user);
+
+        verify(verifications, never()).delete(any());
+    }
+
+    @Test
+    void consumeWithNullCodeCountsAsAWrongAttempt() {
+        service.requestCode(user, CodePurpose.LOGIN, null);
+
+        assertThatThrownBy(() -> service.consume(user, CodePurpose.LOGIN, null))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        assertThat(stored.getAttempts()).isEqualTo(1);
     }
 
     private static final class MutableClock extends Clock {

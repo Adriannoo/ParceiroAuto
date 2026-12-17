@@ -72,7 +72,7 @@ public class TransactionCategoryController {
             @PathVariable Long companyId,
             @Valid @RequestBody TransactionCategoryRequestDTO dto
     ) {
-        Company company = companyAccessService.requireCompany(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
 
         // O tratamento dos erros fica centralizado no GlobalExceptionHandler.
         TransactionCategory category = transactionCategoryService.createCategory(company, dto.name(), dto.type());
@@ -88,7 +88,7 @@ public class TransactionCategoryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Categoria inativada", content = @io.swagger.v3.oas.annotations.media.Content)
     @Operation(summary = "Inativar categoria de movimentacao")
     public ResponseEntity<Void> delete(@PathVariable Long companyId, @PathVariable Long categoryId) {
-        Company company = companyAccessService.requireCompany(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
 
         transactionCategoryService.deactivateCategory(company, categoryId);
 
@@ -105,7 +105,7 @@ public class TransactionCategoryController {
             @PathVariable Long categoryId,
             @Valid @RequestBody TransactionCategoryRequestDTO dto
     ) {
-        Company company = companyAccessService.requireCompany(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
 
         TransactionCategory category = transactionCategoryService.updateCategory(company, categoryId, dto.name(), dto.type());
 

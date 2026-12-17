@@ -2,10 +2,11 @@ package br.edu.uniamerica.parceiro_auto.service;
 
 import br.edu.uniamerica.parceiro_auto.entity.EmailVerification;
 import br.edu.uniamerica.parceiro_auto.entity.User;
+import br.edu.uniamerica.parceiro_auto.entity.enums.CodePurpose;
 import br.edu.uniamerica.parceiro_auto.exception.InvalidVerificationCodeException;
 import br.edu.uniamerica.parceiro_auto.repository.EmailVerificationRepository;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
-import br.edu.uniamerica.parceiro_auto.service.mail.VerificationCodeIssued;
+import br.edu.uniamerica.parceiro_auto.service.mail.MailTemplates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,12 +18,14 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
- * Confirmacao do e-mail por codigo de 6 digitos.
- * Regras: vale 10 minutos, aceita 5 tentativas e so pode ser reenviado a cada 60 segundos,
- * com no maximo 3 codigos por hora (o reenvio zera as tentativas, entao o teto por hora
- * limita os palpites a 15 por hora). O banco guarda apenas o hash do codigo.
+ * Codigos de 6 digitos enviados por e-mail: confirmar o cadastro, criar senha nova, entrar sem senha,
+ * trocar o e-mail e recuperar o acesso pelo dono da empresa.
+ * Regras comuns: 5 tentativas por codigo, um codigo novo so a cada 60 segundos e no maximo 3 por hora
+ * (o codigo novo zera as tentativas, entao o teto por hora limita os palpites a 15 por hora).
+ * Uma pessoa tem um codigo pendente por vez. O banco guarda apenas o hash do codigo.
  */
 @Slf4j
 @Service
@@ -71,48 +74,83 @@ public class EmailVerificationService {
         verification.setCreatedAt(now);
         verification.setWindowStartedAt(now);
         verification.setSends(0);
-        issue(user, verification);
+        issue(user, verification, CodePurpose.CONFIRM_EMAIL, null);
     }
 
     /**
-     * Reenvia o codigo. A resposta para quem chama e sempre a mesma (existindo a conta ou nao),
-     * para a rota nao servir de consulta de e-mails cadastrados.
+     * Reenvia o codigo de confirmacao do cadastro. A resposta para quem chama e sempre a mesma
+     * (existindo a conta ou nao), para a rota nao servir de consulta de e-mails cadastrados.
      */
     public void resend(String login) {
         User user = findUser(login);
         if (user == null || user.isEmailVerified()) {
             return;
         }
-        // Trava a linha: dois reenvios ao mesmo tempo nao geram dois codigos nem furam o teto.
-        EmailVerification verification = verificationRepository.findForCheck(user).orElse(null);
-        if (verification == null) {
-            restart(user, new EmailVerification());
-            return;
-        }
-        Instant now = now();
-        if (now.isBefore(verification.getSentAt().plus(RESEND_COOLDOWN))) {
-            log.info("Reenvio ignorado: usuario id:({}) pediu antes de {}s", user.getId(), RESEND_COOLDOWN.toSeconds());
-            return;
-        }
-        if (!now.isBefore(verification.getWindowStartedAt().plus(SEND_WINDOW))) {
-            verification.setWindowStartedAt(now);
-            verification.setSends(0);
-        }
-        if (verification.getSends() >= MAX_SENDS_PER_WINDOW) {
-            log.warn("Reenvio ignorado: usuario id:({}) atingiu {} codigos na hora", user.getId(), MAX_SENDS_PER_WINDOW);
-            return;
-        }
-        issue(user, verification);
+        requestCode(user, CodePurpose.CONFIRM_EMAIL, null);
     }
 
-    // Confere o codigo. A tentativa errada e gravada mesmo com a excecao (noRollbackFor).
+    // Confere o codigo do cadastro. A tentativa errada e gravada mesmo com a excecao (noRollbackFor).
     @Transactional(noRollbackFor = InvalidVerificationCodeException.class)
     public User confirm(String login, String code) {
         User user = findUser(login);
         if (user == null || user.isEmailVerified()) {
             throw new InvalidVerificationCodeException(INVALID);
         }
+        consume(user, CodePurpose.CONFIRM_EMAIL, code);
+        user.setEmailVerified(true);
+        log.info("E-mail confirmado para usuario id:({})", user.getId());
+        return user;
+    }
+
+    /**
+     * Gera e envia um codigo para a finalidade pedida, respeitando o intervalo de 60 s e o teto por hora.
+     * Devolve false quando o pedido foi ignorado por um desses limites.
+     * Um pedido de recuperacao feito pelo dono ainda valido nao e trocado por outro tipo de codigo:
+     * assim ninguem cancela a recuperacao so pedindo "esqueci a senha" com o e-mail antigo.
+     */
+    public boolean requestCode(User user, CodePurpose purpose, String targetEmail) {
+        // Trava a linha: dois pedidos ao mesmo tempo nao geram dois codigos nem furam o teto.
+        EmailVerification verification = verificationRepository.findForCheck(user).orElse(null);
+        if (verification == null) {
+            verification = new EmailVerification();
+            Instant now = now();
+            verification.setCreatedAt(now);
+            verification.setWindowStartedAt(now);
+            verification.setSends(0);
+            issue(user, verification, purpose, targetEmail);
+            return true;
+        }
+        Instant now = now();
+        if (verification.getPurpose() == CodePurpose.OWNER_RECOVERY && purpose != CodePurpose.OWNER_RECOVERY
+                && now.isBefore(verification.getExpiresAt())) {
+            log.info("Pedido de codigo ignorado: usuario id:({}) tem recuperacao pelo dono pendente", user.getId());
+            return false;
+        }
+        if (now.isBefore(verification.getSentAt().plus(RESEND_COOLDOWN))) {
+            log.info("Pedido de codigo ignorado: usuario id:({}) pediu antes de {}s", user.getId(), RESEND_COOLDOWN.toSeconds());
+            return false;
+        }
+        if (!now.isBefore(verification.getWindowStartedAt().plus(SEND_WINDOW))) {
+            verification.setWindowStartedAt(now);
+            verification.setSends(0);
+        }
+        if (verification.getSends() >= MAX_SENDS_PER_WINDOW) {
+            log.warn("Pedido de codigo ignorado: usuario id:({}) atingiu {} codigos na hora", user.getId(), MAX_SENDS_PER_WINDOW);
+            return false;
+        }
+        issue(user, verification, purpose, targetEmail);
+        return true;
+    }
+
+    /**
+     * Confere e gasta o codigo. Devolve o registro (com o endereco novo, quando houver).
+     * Quem chama precisa de noRollbackFor = InvalidVerificationCodeException na propria transacao,
+     * senao a tentativa errada some no rollback.
+     */
+    @Transactional(noRollbackFor = InvalidVerificationCodeException.class)
+    public EmailVerification consume(User user, CodePurpose purpose, String code) {
         EmailVerification verification = verificationRepository.findForCheck(user)
+                .filter(v -> v.getPurpose() == purpose)
                 .orElseThrow(() -> new InvalidVerificationCodeException(INVALID));
 
         if (verification.getAttempts() >= MAX_ATTEMPTS) {
@@ -127,24 +165,44 @@ public class EmailVerificationService {
             throw new InvalidVerificationCodeException(
                     verification.getAttempts() >= MAX_ATTEMPTS ? TOO_MANY : INVALID);
         }
-
-        user.setEmailVerified(true);
         verificationRepository.delete(verification);
-        log.info("E-mail confirmado para usuario id:({})", user.getId());
-        return user;
+        return verification;
     }
 
-    private void issue(User user, EmailVerification verification) {
+    // Recuperacao pelo dono: acha a conta pelo endereco novo, que ainda nao e login de ninguem.
+    @Transactional(readOnly = true)
+    public Optional<User> findOwnerRecovery(String newEmail) {
+        if (newEmail == null || newEmail.isBlank()) {
+            return Optional.empty();
+        }
+        return verificationRepository.findByPurposeAndTarget(CodePurpose.OWNER_RECOVERY, UserService.normalizeLogin(newEmail))
+                .stream().map(EmailVerification::getUser).findFirst();
+    }
+
+    // A pessoa entrou com a propria senha: ela ainda tem acesso, entao a recuperacao pedida pelo dono cai.
+    public void cancelOwnerRecovery(User user) {
+        verificationRepository.findByUser(user)
+                .filter(v -> v.getPurpose() == CodePurpose.OWNER_RECOVERY)
+                .ifPresent(v -> {
+                    verificationRepository.delete(v);
+                    log.info("Recuperacao pelo dono cancelada: usuario id:({}) entrou com a senha", user.getId());
+                });
+    }
+
+    private void issue(User user, EmailVerification verification, CodePurpose purpose, String targetEmail) {
         String code = "%06d".formatted(random.nextInt(1_000_000));
         Instant now = now();
         verification.setUser(user);
+        verification.setPurpose(purpose);
+        verification.setTargetEmail(targetEmail);
         verification.setCodeHash(passwordEncoder.encode(code));
         verification.setSentAt(now);
-        verification.setExpiresAt(now.plus(Duration.ofMinutes(VALID_MINUTES)));
+        verification.setExpiresAt(now.plus(purpose.validity()));
         verification.setAttempts(0);
         verification.setSends(verification.getSends() + 1);
         verificationRepository.save(verification);
-        events.publishEvent(new VerificationCodeIssued(user.getLogin(), code, VALID_MINUTES));
+        String recipient = targetEmail != null ? targetEmail : user.getLogin();
+        events.publishEvent(MailTemplates.code(recipient, purpose, code));
     }
 
     private User findUser(String login) {

@@ -1,18 +1,17 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Logo } from '../../shared/logo/logo';
 import { AuthService } from '../../services/auth.service';
+import { ResendTimer } from '../../shared/resend-timer';
 
-/** Intervalo mínimo entre reenvios; o servidor aplica a mesma regra. */
-export const RESEND_SECONDS = 60;
+export { RESEND_SECONDS } from '../../shared/resend-timer';
 
 /** Tela do código de 6 números enviado no cadastro (ou num login com e-mail pendente). */
 @Component({
   selector: 'app-verify-email',
   imports: [FormsModule, RouterLink, Logo],
   templateUrl: './verify-email.component.html',
-  styleUrl: './verify-email.component.scss',
 })
 export class VerifyEmailComponent implements OnInit {
   private readonly auth = inject(AuthService);
@@ -24,23 +23,18 @@ export class VerifyEmailComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly secondsLeft = signal(RESEND_SECONDS);
-  readonly canResend = computed(() => this.secondsLeft() === 0);
-  readonly countdown = computed(() => {
-    const seconds = this.secondsLeft();
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  });
+  private readonly resendTimer = new ResendTimer(this.destroyRef);
+  readonly canResend = this.resendTimer.canResend;
+  readonly countdown = this.resendTimer.countdown;
 
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
-  private timer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     if (!this.email) {
       this.router.navigate(['/register']);
       return;
     }
-    this.startCountdown();
-    this.destroyRef.onDestroy(() => this.stopCountdown());
+    this.resendTimer.start();
   }
 
   /** Só números; com os 6 digitados, confere sozinho. */
@@ -75,23 +69,9 @@ export class VerifyEmailComponent implements OnInit {
     this.auth.resendCode(this.email).subscribe({
       next: () => {
         this.notice.set('Código novo enviado. Ele substitui o anterior.');
-        this.startCountdown();
+        this.resendTimer.start();
       },
       error: (err: Error) => this.error.set(err.message),
     });
-  }
-
-  private startCountdown(): void {
-    this.stopCountdown();
-    this.secondsLeft.set(RESEND_SECONDS);
-    this.timer = setInterval(() => {
-      this.secondsLeft.update((seconds) => Math.max(seconds - 1, 0));
-      if (this.secondsLeft() === 0) this.stopCountdown();
-    }, 1000);
-  }
-
-  private stopCountdown(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
   }
 }

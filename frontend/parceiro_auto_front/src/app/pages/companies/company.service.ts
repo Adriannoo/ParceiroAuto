@@ -20,6 +20,11 @@ export class CompanyService {
     );
   }
 
+  /** Uma empresa entrou na lista por outro caminho (convite aceito): quem mostra empresas recarrega. */
+  notifyChanged(): void {
+    this.changes.next();
+  }
+
   list(): Observable<Company[]> {
     return this.http.get<ApiResponse<Company[]>>(this.apiUrl).pipe(
       map(response => response.dados)

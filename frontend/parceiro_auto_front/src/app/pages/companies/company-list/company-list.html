@@ -2,7 +2,7 @@
   <div>
     <h2 class="mb-1">Minhas empresas</h2>
     <small class="text-muted">
-      {{ companies().length }} {{ companies().length === 1 ? 'empresa' : 'companies' }} ·
+      {{ companies().length }} {{ companies().length === 1 ? 'empresa' : 'empresas' }} ·
       {{ totalActive() }} em operação
     </small>
   </div>
@@ -112,11 +112,19 @@
                   </a>
                   <a [routerLink]="[company.id, 'categories']" class="btn btn-sm btn-outline-secondary me-1">
                     Categorias
-                  </a>                  <a [routerLink]="[company.id, 'edit']" class="btn btn-sm btn-outline-primary me-1">
-                    Editar
                   </a>
-                  <button type="button" class="btn btn-sm btn-outline-danger"
-                    (click)="openConfirmation(company)">Excluir</button>
+                  <a [routerLink]="[company.id, 'members']" class="btn btn-sm btn-outline-secondary me-1">
+                    Pessoas
+                  </a>
+                  @if (isOwner(company)) {
+                    <a [routerLink]="[company.id, 'edit']" class="btn btn-sm btn-outline-primary me-1">
+                      Editar
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                      (click)="openConfirmation(company)">Excluir</button>
+                  } @else {
+                    <span class="role-note">{{ roleLabel(company) }}</span>
+                  }
                 </td>
               </tr>
             }

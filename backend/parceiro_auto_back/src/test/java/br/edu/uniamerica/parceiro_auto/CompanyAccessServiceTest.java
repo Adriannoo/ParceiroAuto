@@ -261,4 +261,30 @@ class CompanyAccessServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of()));
     }
+    @Test
+    void editorChecksForCompanyObjectAndIdAllowEditorsAndRefuseViewers() {
+        Company company = new Company();
+        company.setId(COMPANY_ID);
+        when(userCompanyRepository.existsByCompany_IdAndUser_Id(COMPANY_ID, USER_ID)).thenReturn(true);
+        UserCompany link = new UserCompany();
+        link.setRole(UserCompanyRole.MANAGER);
+        when(userCompanyRepository.findByCompany_IdAndUser_Id(COMPANY_ID, USER_ID)).thenReturn(Optional.of(link));
+
+        service.requireEditor(company);
+        service.requireEditorAccess(COMPANY_ID);
+
+        link.setRole(UserCompanyRole.VIEWER);
+        assertThatThrownBy(() -> service.requireEditor(company)).isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("só para consulta");
+        assertThatThrownBy(() -> service.requireEditorAccess(COMPANY_ID)).isInstanceOf(ForbiddenException.class);
+        assertThat(CompanyAccessService.canEdit(UserCompanyRole.INVESTMENT_MANAGER)).isTrue();
+    }
+
+    @Test
+    void roleOfACompanyTheUserDoesNotBelongToIsNotFoundOrForbidden() {
+        when(userCompanyRepository.findByCompany_IdAndUser_Id(COMPANY_ID, USER_ID)).thenReturn(Optional.empty());
+        when(companyRepository.existsById(COMPANY_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.roleIn(COMPANY_ID)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

@@ -26,31 +26,23 @@ public class SmtpVerificationMailer implements VerificationMailer {
     }
 
     @Override
-    public void sendCode(String email, String code, int validMinutes) {
+    public void send(String email, String subject, String text) {
         if (from.isBlank()) {
             // Sem remetente a mensagem nem chega a ser montada ("Could not parse mail").
-            log.error("Falha ao enviar o codigo de confirmacao: MAIL_FROM nao definido");
+            log.error("Falha ao enviar e-mail: MAIL_FROM nao definido");
             throw new MailDeliveryException();
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);
-        message.setSubject(code + " é o seu código do Parceiro Auto");
-        message.setText("""
-                Olá!
-
-                Seu código para confirmar o e-mail no Parceiro Auto é:
-
-                %s
-
-                Ele vale por %d minutos. Se você não pediu este cadastro, ignore esta mensagem.
-                """.formatted(code, validMinutes));
+        message.setSubject(subject);
+        message.setText(text);
         try {
             mailSender.send(message);
-            log.info("Codigo de confirmacao enviado por e-mail");
+            log.info("E-mail enviado");
         } catch (MailException ex) {
             // So o tipo do erro: a mensagem do servidor SMTP pode trazer o endereco de quem se cadastrou.
-            log.error("Falha ao enviar o codigo de confirmacao: {}", ex.getMostSpecificCause().getClass().getSimpleName());
+            log.error("Falha ao enviar e-mail: {}", ex.getMostSpecificCause().getClass().getSimpleName());
             throw new MailDeliveryException();
         }
     }

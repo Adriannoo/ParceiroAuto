@@ -3,6 +3,7 @@ package br.edu.uniamerica.parceiro_auto.service;
 import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.repository.BankAccountRepository;
+import br.edu.uniamerica.parceiro_auto.repository.CompanyInviteRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TaxSettingRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TransactionCategoryRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TransactionRepository;
@@ -12,7 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 // Uma empresa so sai do sistema sem historico financeiro. O que o proprio cadastro cria
-// (categorias padrao, vinculo de dono e configuracao do DAS) sai junto, na mesma transacao.
+// (categorias padrao, vinculos dos membros, convites e configuracao do DAS) sai junto, na mesma transacao.
 @Component
 @RequiredArgsConstructor
 public class CompanyRemoval {
@@ -25,6 +26,7 @@ public class CompanyRemoval {
     private final TransactionCategoryRepository categoryRepository;
     private final UserCompanyRepository userCompanyRepository;
     private final TaxSettingRepository taxSettingRepository;
+    private final CompanyInviteRepository inviteRepository;
 
     @Transactional
     public void removeSetupData(Company company) {
@@ -34,5 +36,6 @@ public class CompanyRemoval {
         taxSettingRepository.findByCompany(company).ifPresent(taxSettingRepository::delete);
         categoryRepository.deleteAll(categoryRepository.findByCompanyOrderByName(company));
         userCompanyRepository.deleteByCompany(company);
+        inviteRepository.deleteByCompany(company);
     }
 }

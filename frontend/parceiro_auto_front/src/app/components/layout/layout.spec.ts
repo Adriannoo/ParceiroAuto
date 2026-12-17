@@ -101,7 +101,9 @@ describe('Layout', () => {
     prefsButton().click();
     fixture.detectChanges();
 
-    (element().querySelector('.account .link') as HTMLButtonElement).click();
+    const account = element().querySelector('.account a.link') as HTMLAnchorElement;
+    expect(account.getAttribute('href')).toBe('/account');
+    (element().querySelector('.account button.link') as HTMLButtonElement).click();
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login']);

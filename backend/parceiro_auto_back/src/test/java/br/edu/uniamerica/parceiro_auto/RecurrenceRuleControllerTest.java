@@ -116,7 +116,7 @@ class RecurrenceRuleControllerTest {
                 .andExpect(jsonPath("$.dados.endDate").value("2027-12-31"));
         var order = inOrder(accessService, service);
         order.verify(service).findById(RULE_ID);
-        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
+        order.verify(accessService).requireEditor(eq(rule.getTransaction().getCompany()));
         order.verify(service).update(RULE_ID, RecurrenceFrequency.MONTHLY, END_DATE);
     }
 
@@ -199,7 +199,7 @@ class RecurrenceRuleControllerTest {
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
         var order = inOrder(accessService, service);
         order.verify(service).findById(RULE_ID);
-        order.verify(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
+        order.verify(accessService).requireEditor(eq(rule.getTransaction().getCompany()));
         order.verify(service).delete(RULE_ID);
     }
 
@@ -239,7 +239,7 @@ class RecurrenceRuleControllerTest {
         RecurrenceRule rule = rule();
         when(service.findById(RULE_ID)).thenReturn(rule);
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(rule.getTransaction().getCompany()));
+                .when(accessService).requireEditor(eq(rule.getTransaction().getCompany()));
 
         // Act
         var result = mvc.perform(delete("/api/recurrence-rules/{id}", RULE_ID));

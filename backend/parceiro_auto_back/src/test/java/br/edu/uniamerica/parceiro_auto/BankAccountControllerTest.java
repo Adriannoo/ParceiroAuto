@@ -39,7 +39,7 @@ class BankAccountControllerTest {
     void createsAccountForAuthorizedCompany() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L))).thenReturn(company);
+        when(access.requireEditor(eq(7L))).thenReturn(company);
         when(service.createBankAccount(company, "Banco", "1234", "12345", "Corrente", false)).thenReturn(account(company));
 
         // Act
@@ -128,7 +128,7 @@ class BankAccountControllerTest {
         Company company = company(7L);
         BankAccount account = account(company);
         account.setDefaultAccount(true);
-        when(access.requireCompany(eq(7L))).thenReturn(company);
+        when(access.requireEditor(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
         when(service.defineDefaultAccount(company, account)).thenReturn(account);
 
@@ -145,7 +145,7 @@ class BankAccountControllerTest {
         // Arrange
         Company company = company(7L);
         BankAccount account = account(company);
-        when(access.requireCompany(eq(7L))).thenReturn(company);
+        when(access.requireEditor(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
         when(service.updateBankAccount(company, account, "Banco", "1234", "12345", "Corrente", false)).thenReturn(account);
 
@@ -162,7 +162,7 @@ class BankAccountControllerTest {
         // Arrange
         Company company = company(7L);
         BankAccount account = account(company);
-        when(access.requireCompany(eq(7L))).thenReturn(company);
+        when(access.requireEditor(eq(7L))).thenReturn(company);
         when(service.findById(1L)).thenReturn(account);
 
         // Act
@@ -189,7 +189,7 @@ class BankAccountControllerTest {
     void returns409WhenAccountAlreadyExists() throws Exception {
         // Arrange
         Company company = company(7L);
-        when(access.requireCompany(eq(7L))).thenReturn(company);
+        when(access.requireEditor(eq(7L))).thenReturn(company);
         when(service.createBankAccount(company, "Banco", "1234", "12345", "Corrente", false))
                 .thenThrow(new BusinessRuleException("Conta duplicada"));
 

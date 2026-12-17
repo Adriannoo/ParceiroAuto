@@ -123,7 +123,7 @@ class ApiDocumentationAndValidationTest {
         account.setId(2L);
         account.setCompany(company);
         when(companyService.findById(1L)).thenReturn(Optional.of(company));
-        when(companyAccessService.requireCompany(org.mockito.ArgumentMatchers.eq(1L))).thenReturn(company);
+        when(companyAccessService.requireEditor(org.mockito.ArgumentMatchers.eq(1L))).thenReturn(company);
         when(bankAccountService.createBankAccount(company, "Banco", "1234", "123456", "CORRENTE", false))
                 .thenReturn(account);
 

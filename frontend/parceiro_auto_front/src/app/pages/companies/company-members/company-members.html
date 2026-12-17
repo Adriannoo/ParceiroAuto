@@ -1,0 +1,133 @@
+<div class="page-header">
+  <div>
+    <h2 class="mb-1">Pessoas de {{ companyName() || 'empresa' }}</h2>
+    <small class="text-muted">Quem entra nesta empresa e o que cada pessoa pode fazer.</small>
+  </div>
+  <div class="pa-actions">
+    <a routerLink="/companies" class="btn btn-light text-nowrap">Voltar</a>
+  </div>
+</div>
+
+@if (error()) {
+  <p class="form-error" role="alert">{{ error() }}</p>
+}
+
+@if (loading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Carregando</span></div>
+  </div>
+} @else if (data(); as d) {
+  <section class="block" aria-labelledby="members-title">
+    <h3 id="members-title">Quem participa</h3>
+    <ul class="rows">
+      @for (member of d.members; track member.userId) {
+        <li class="row-item">
+          <div class="who">
+            <strong>{{ displayName(member) }}@if (member.you) { <span class="text-muted"> (você)</span> }</strong>
+            <small class="text-muted">{{ member.email }}</small>
+          </div>
+
+          @if (isOwner()) {
+            <label class="visually-hidden" [for]="'role-' + member.userId">Papel de {{ displayName(member) }}</label>
+            <select class="form-select form-select-sm role" [id]="'role-' + member.userId" [disabled]="busy()"
+              [ngModel]="member.role === 'INVESTMENT_MANAGER' ? 'MANAGER' : member.role"
+              (ngModelChange)="changeRole(member, $event)">
+              @for (option of roleOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          } @else {
+            <span class="role-text">{{ roleLabel(member.role) }}</span>
+          }
+
+          <span class="row-actions">
+            @if (isOwner() && !member.you) {
+              <button type="button" class="link" [disabled]="busy()" (click)="openRecover(member)">Recuperar acesso</button>
+              <button type="button" class="link" [disabled]="busy()" (click)="removing.set(member)">Remover</button>
+            }
+            @if (member.you) {
+              <button type="button" class="link" [disabled]="busy()" (click)="removing.set(member)">Sair da empresa</button>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (isOwner()) {
+    <section class="block" aria-labelledby="invite-title">
+      <h3 id="invite-title">Convidar</h3>
+      <form class="invite" (ngSubmit)="invite()">
+        <div class="field grow">
+          <label class="pa-label" for="invite-email">E-mail</label>
+          <input id="invite-email" name="email" type="email" class="form-control" placeholder="contador@escritorio.com.br"
+            [ngModel]="inviteEmail()" (ngModelChange)="inviteEmail.set($event)" />
+        </div>
+        <div class="field">
+          <label class="pa-label" for="invite-role">Papel</label>
+          <select id="invite-role" name="role" class="form-select" [ngModel]="inviteRole()" (ngModelChange)="inviteRole.set($event)">
+            @for (option of roleOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="busy() || !inviteEmail()">Convidar</button>
+      </form>
+      <p class="pa-note">{{ inviteHint() }} Quem ainda não tem conta vê o convite ao se cadastrar com este e-mail.</p>
+
+      @if (d.invites.length) {
+        <h4 class="pending-title pa-label">Esperando resposta</h4>
+        <ul class="rows">
+          @for (invite of d.invites; track invite.id) {
+            <li class="row-item">
+              <span class="who">{{ invite.email }}</span>
+              <span class="role-text">{{ roleLabel(invite.role) }}</span>
+              <span class="row-actions">
+                <button type="button" class="link" [disabled]="busy()" (click)="cancelInvite(invite.id)">Cancelar convite</button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}
+
+@if (removing(); as member) {
+  <app-dialog [title]="member.you ? 'Sair da empresa' : 'Remover pessoa'" [busy]="busy()" (closed)="removing.set(null)">
+    <p>
+      @if (member.you) {
+        Você deixa de ver <strong>{{ companyName() }}</strong>. Para voltar, alguém precisa convidar você de novo.
+      } @else {
+        <strong>{{ displayName(member) }}</strong> deixa de ver esta empresa. Os lançamentos que fez continuam aqui.
+      }
+    </p>
+    <div class="pa-dialog-actions">
+      <button type="button" class="link" [disabled]="busy()" (click)="removing.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="confirmRemove()">
+        {{ member.you ? 'Sair' : 'Remover' }}
+      </button>
+    </div>
+  </app-dialog>
+}
+
+@if (recovering(); as member) {
+  <app-dialog title="Recuperar acesso" [busy]="busy()" (closed)="recovering.set(null)">
+    <form (ngSubmit)="confirmRecover()">
+      <p>
+        Para quem perdeu o e-mail. <strong>{{ displayName(member) }}</strong> recebe um código no endereço novo e,
+        em "Esqueci a senha", cria uma senha nova com ele. O e-mail antigo recebe um aviso.
+      </p>
+      @if (recoverError()) {
+        <p class="form-error" role="alert">{{ recoverError() }}</p>
+      }
+      <label class="pa-label" for="recover-email">E-mail novo da pessoa</label>
+      <input id="recover-email" name="newEmail" type="email" class="form-control"
+        [ngModel]="recoverEmail()" (ngModelChange)="recoverEmail.set($event)" />
+      <div class="pa-dialog-actions">
+        <button type="button" class="link" [disabled]="busy()" (click)="recovering.set(null)">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy() || !recoverEmail()">Mandar código</button>
+      </div>
+    </form>
+  </app-dialog>
+}

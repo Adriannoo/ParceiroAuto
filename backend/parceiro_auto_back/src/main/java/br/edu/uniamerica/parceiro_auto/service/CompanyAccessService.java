@@ -22,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class CompanyAccessService {
     static final String FORBIDDEN_MESSAGE = "Voce nao tem permissao para acessar esta empresa";
     static final String NOT_FOUND_MESSAGE = "Empresa nao encontrada";
+    static final String READ_ONLY_MESSAGE = "Seu acesso a esta empresa é só para consulta. Peça ao dono para mudar o seu papel.";
+    static final String OWNER_ONLY_MESSAGE = "Só o dono da empresa pode fazer isso.";
 
     private final CompanyRepository companyRepository;
     private final UserCompanyRepository userCompanyRepository;
@@ -55,6 +57,49 @@ public class CompanyAccessService {
     public void requireAccess(Long companyId) {
         if (!userCompanyRepository.existsByCompany_IdAndUser_Id(companyId, currentUserId())) {
             throw notFoundOrForbidden(companyId);
+        }
+    }
+
+    // Papel do usuario logado na empresa (a empresa precisa ser dele).
+    public UserCompanyRole roleIn(Long companyId) {
+        return userCompanyRepository.findByCompany_IdAndUser_Id(companyId, currentUserId())
+                .map(UserCompany::getRole)
+                .orElseThrow(() -> notFoundOrForbidden(companyId));
+    }
+
+    // Lancar, editar e excluir dados da empresa: dono ou quem edita. Quem so consulta recebe 403.
+    public Company requireEditor(Long companyId) {
+        Company company = requireCompany(companyId);
+        requireEditorRole(company.getId());
+        return company;
+    }
+
+    public void requireEditor(Company company) {
+        requireAccess(company);
+        requireEditorRole(company.getId());
+    }
+
+    public void requireEditorAccess(Long companyId) {
+        requireAccess(companyId);
+        requireEditorRole(companyId);
+    }
+
+    // Cadastro da empresa, membros, convites e exclusao: so o dono.
+    public Company requireOwner(Long companyId) {
+        Company company = requireCompany(companyId);
+        if (roleIn(company.getId()) != UserCompanyRole.OWNER) {
+            throw new ForbiddenException(OWNER_ONLY_MESSAGE);
+        }
+        return company;
+    }
+
+    public static boolean canEdit(UserCompanyRole role) {
+        return role != UserCompanyRole.VIEWER;
+    }
+
+    private void requireEditorRole(Long companyId) {
+        if (!canEdit(roleIn(companyId))) {
+            throw new ForbiddenException(READ_ONLY_MESSAGE);
         }
     }
 

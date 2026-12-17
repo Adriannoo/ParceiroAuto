@@ -188,7 +188,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
-    location ~ ^/api/users(/verify-email(/resend)?)?$ {
+    location ~ ^/api/users(/verify-email(/resend)?|/password-reset(/confirm)?|/login-code(/confirm)?|/me/email(/confirm)?)?$ {
         limit_req zone=signup burst=5 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8080;

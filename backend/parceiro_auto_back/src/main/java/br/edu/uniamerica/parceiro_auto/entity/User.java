@@ -1,5 +1,6 @@
 package br.edu.uniamerica.parceiro_auto.entity;
 
+import java.time.Instant;
 import java.util.List;
 
 import jakarta.persistence.Column;
@@ -40,6 +41,16 @@ public class User {
   // Conta nova so entra depois de confirmar o codigo enviado por e-mail.
   @Column(name = "email_verified", nullable = false)
   private boolean emailVerified;
+
+  // Vai dentro do token: trocar a senha ou "sair de todos" soma 1 e derruba os tokens antigos.
+  @Column(name = "session_version", nullable = false)
+  private int sessionVersion;
+
+  @Column(name = "password_changed_at")
+  private Instant passwordChangedAt;
+
+  @Column(name = "last_login_at")
+  private Instant lastLoginAt;
 
   @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
   private List<UserCompany> userCompanies;

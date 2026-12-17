@@ -1,0 +1,71 @@
+/* Pessoas da empresa: lista sem caixas, alinhada em três colunas (quem, papel, ações). */
+.block {
+  max-width: 760px;
+  margin-bottom: var(--space-8);
+
+  h3 {
+    margin-bottom: var(--space-5);
+    font-size: var(--text-lg);
+  }
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px auto;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.who small {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.role-text {
+  color: var(--text-2);
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+
+  .grow {
+    flex: 1 1 260px;
+  }
+}
+
+.pending-title {
+  margin-top: var(--space-7);
+  margin-bottom: var(--space-4);
+}
+
+.form-error {
+  margin: 0 0 var(--space-5);
+  color: var(--neg);
+}
+
+@media (max-width: 600px) {
+  .row-item {
+    grid-template-columns: 1fr auto;
+
+    .row-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import { VerifyEmailComponent } from './components/verify-email/verify-email.component';
+import { PasswordResetComponent } from './components/password-reset/password-reset.component';
+import { LoginCodeComponent } from './components/login-code/login-code.component';
 import { Routes } from '@angular/router';
 
 import { LoginComponent } from './components/login/login.component';
@@ -12,6 +14,8 @@ import { CompanyList } from './pages/companies/company-list/company-list';
 import { CompanyForm } from './pages/companies/company-form/company-form';
 import { CompanyCategories } from './pages/companies/company-categories/company-categories';
 import { CompanyTransactions } from './pages/companies/company-transactions/company-transactions';
+import { CompanyMembers } from './pages/companies/company-members/company-members';
+import { AccountPage } from './pages/account/account';
 import { BankAccountList } from './pages/bank-accounts/bank-account-list/bank-account-list';
 import { BankAccountForm } from './pages/bank-accounts/bank-account-form/bank-account-form';
 import { AccountCheck } from './pages/bank-accounts/account-check/account-check';
@@ -26,6 +30,8 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'verify-email', component: VerifyEmailComponent, title: 'Confirmar e-mail' },
+  { path: 'password-reset', component: PasswordResetComponent, title: 'Criar senha nova' },
+  { path: 'login-code', component: LoginCodeComponent, title: 'Entrar com código' },
 
   {
     path: '',
@@ -34,6 +40,7 @@ export const routes: Routes = [
     canActivateChild: [authGuard],
     children: [
       { path: 'dashboard', component: Dashboard, title: 'Visão geral' },
+      { path: 'account', component: AccountPage, title: 'Sua conta' },
 
       {
         path: 'companies',
@@ -43,6 +50,7 @@ export const routes: Routes = [
           { path: ':id/edit', component: CompanyForm, title: 'Editar empresa' },
           { path: ':id/categories', component: CompanyCategories, title: 'Categorias da empresa' },
           { path: ':id/transactions', component: CompanyTransactions, title: 'Lançamentos da empresa' },
+          { path: ':id/members', component: CompanyMembers, title: 'Pessoas da empresa' },
           { path: '**', redirectTo: '' },
         ],
       },

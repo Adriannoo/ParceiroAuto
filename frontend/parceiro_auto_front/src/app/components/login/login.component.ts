@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Logo } from '../../shared/logo/logo';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { FormsModule } from '@angular/forms';
@@ -18,6 +18,8 @@ export class LoginComponent {
   password = signal('');
   loading = signal(false);
   error = signal<string | null>(null);
+  /** Leva o e-mail já digitado para "Esqueci a senha" e "Entrar com código". */
+  emailParam = computed(() => (this.email().trim() ? { email: this.email().trim() } : {}));
 
   constructor() {
     if (inject(ActivatedRoute).snapshot.queryParamMap.get('motivo') === 'expirada') {
