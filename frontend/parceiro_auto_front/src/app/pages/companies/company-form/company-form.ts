@@ -170,14 +170,15 @@ export class CompanyForm implements OnInit {
         this.form.patchValue({
           legalName: companyData.legalName,
           tradeName: companyData.tradeName,
-          postalCode: companyData.postalCode,
+          postalCode: formatPostalCode(companyData.postalCode ?? ''),
           street: companyData.street,
           streetNumber: companyData.streetNumber,
           neighborhood: companyData.neighborhood,
           city: companyData.city,
           state: companyData.state,
-          phone: companyData.phone,
-          email: companyData.email,
+          // A Receita pode mandar dois telefones ("4535721512 / 4599..."): fica o primeiro.
+          phone: formatPhone((companyData.phone ?? '').split('/')[0]),
+          email: (companyData.email ?? '').trim().toLowerCase(),
         });
       },
       error: () => {

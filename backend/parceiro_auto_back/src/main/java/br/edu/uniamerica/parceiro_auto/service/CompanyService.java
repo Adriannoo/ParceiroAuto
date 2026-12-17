@@ -33,6 +33,7 @@ public class CompanyService {
     private final BrasilApiClient brasilApiClient;
     private final TransactionCategoryService transactionCategoryService;
     private final CompanyAccessService companyAccessService;
+    private final CompanyRemoval companyRemoval;
 
     public Company createCompany(CompanyRequestDTO dto, Long ownerUserId) {
 
@@ -114,6 +115,7 @@ public class CompanyService {
                     return new ResourceNotFoundException("Empresa não encontrada");
                 });
 
+        companyRemoval.removeSetupData(company);
         companyRepository.delete(company);
         log.info("Empresa com CNPJ: {} id: {} deletada com sucesso!", company.getCnpj(), id);
     }

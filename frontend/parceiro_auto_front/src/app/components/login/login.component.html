@@ -39,12 +39,12 @@
         />
       </div>
 
-      <button type="submit" class="login-btn" [disabled]="loading()">
+      <button type="submit" class="auth-submit" [disabled]="loading()">
         {{ loading() ? 'Entrando...' : 'Entrar' }}
       </button>
     </form>
 
-    <button type="button" class="register-btn" routerLink="/register" [disabled]="loading()">
+    <button type="button" class="auth-link" routerLink="/register" [disabled]="loading()">
       Cadastrar
     </button>
 

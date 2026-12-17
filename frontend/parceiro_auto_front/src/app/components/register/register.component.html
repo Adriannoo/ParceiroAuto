@@ -73,11 +73,11 @@
         As senhas não coincidem.
       </div>
 
-      <button type="submit" class="register-btn" [disabled]="loading()">
+      <button type="submit" class="auth-submit" [disabled]="loading()">
         {{ loading() ? 'Cadastrando...' : 'Cadastrar' }}
       </button>
 
-      <button type="button" class="back-btn" routerLink="/login" [disabled]="loading()">
+      <button type="button" class="auth-link" routerLink="/login" [disabled]="loading()">
         Voltar para o login
       </button>
     </form>

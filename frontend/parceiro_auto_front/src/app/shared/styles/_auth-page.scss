@@ -72,9 +72,8 @@ input {
   }
 }
 
-.login-btn,
-.register-btn,
-.back-btn {
+.auth-submit,
+.auth-link {
   min-height: 44px;
   border: 0;
   border-radius: var(--radius);
@@ -88,7 +87,8 @@ input {
   }
 }
 
-.login-btn {
+.auth-submit {
+  display: block;
   width: 100%;
   margin-top: var(--space-3);
   background: var(--brand);
@@ -100,9 +100,9 @@ input {
   }
 }
 
-/* Ação secundária: texto sublinhado */
-.register-btn,
-.back-btn {
+/* Ação secundária: texto sublinhado, sempre na linha de baixo */
+.auth-link {
+  display: block;
   margin-top: var(--space-5);
   padding: 0;
   background: none;

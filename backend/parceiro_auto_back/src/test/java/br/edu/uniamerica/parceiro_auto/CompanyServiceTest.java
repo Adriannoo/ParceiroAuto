@@ -12,6 +12,7 @@ import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.exception.ResourceNotFoundException;
 import br.edu.uniamerica.parceiro_auto.repository.CompanyRepository;
 import br.edu.uniamerica.parceiro_auto.service.CompanyAccessService;
+import br.edu.uniamerica.parceiro_auto.service.CompanyRemoval;
 import br.edu.uniamerica.parceiro_auto.service.CompanyService;
 import br.edu.uniamerica.parceiro_auto.service.TransactionCategoryService;
 import feign.FeignException;
@@ -42,11 +43,13 @@ class CompanyServiceTest {
     private final BrasilApiClient brasilApiClient = mock(BrasilApiClient.class);
     private final TransactionCategoryService categoryService = mock(TransactionCategoryService.class);
     private final CompanyAccessService accessService = mock(CompanyAccessService.class);
+    private final CompanyRemoval removal = mock(CompanyRemoval.class);
     private final CompanyService service = new CompanyService(
             companyRepository,
             brasilApiClient,
             categoryService,
-            accessService
+            accessService,
+            removal
     );
 
     private CompanyRequestDTO request;
@@ -352,6 +355,7 @@ class CompanyServiceTest {
 
         // Assert
         verify(companyRepository).findById(COMPANY_ID);
+        verify(removal).removeSetupData(company);
         verify(companyRepository).delete(company);
         verifyNoMoreInteractions(companyRepository);
         verifyNoInteractions(accessService, categoryService, brasilApiClient);

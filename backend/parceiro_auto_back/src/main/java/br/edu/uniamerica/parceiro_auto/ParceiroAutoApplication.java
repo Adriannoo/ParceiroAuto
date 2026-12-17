@@ -10,10 +10,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 // Habilita o job diario que gera as movimentacoes recorrentes.
 @EnableScheduling
 @SpringBootApplication
-public class Projeto4periodoApplication {
+public class ParceiroAutoApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(Projeto4periodoApplication.class, args);
+		SpringApplication.run(ParceiroAutoApplication.class, args);
 	}
 
 }

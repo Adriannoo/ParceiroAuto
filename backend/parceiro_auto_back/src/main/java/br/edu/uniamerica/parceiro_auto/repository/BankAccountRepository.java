@@ -11,6 +11,8 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
 
     List<BankAccount> findByCompany(Company company);
 
+    boolean existsByCompany(Company company);
+
     BankAccount findByCompanyAndDefaultAccountTrue(Company company);
 
     BankAccount findByCompanyAndBankNameAndBranchAndAccountNumber(

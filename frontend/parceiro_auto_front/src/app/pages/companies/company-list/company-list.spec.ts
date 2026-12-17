@@ -60,10 +60,12 @@ describe('Exclusao de empresas', () => {
     const component = TestBed.createComponent(CompanyList).componentInstance;
     component.openConfirmation(company);
     component.confirmDeletion();
-    deletion.error({ status: 409 });
+    deletion.error({ status: 409, error: { mensagem: 'Esta empresa tem contas bancárias ou lançamentos.' } });
     expect(component.companyToDelete()).toBe(company);
     expect(component.deleting()).toBe(false);
-    expect(TestBed.inject(ToastService).current()?.tone).toBe('error');
+    expect(TestBed.inject(ToastService).current()).toEqual(
+      expect.objectContaining({ tone: 'error', text: 'Esta empresa tem contas bancárias ou lançamentos.' }),
+    );
     deletion = new Subject<void>();
     component.confirmDeletion();
     expect(service.delete).toHaveBeenCalledTimes(2);
