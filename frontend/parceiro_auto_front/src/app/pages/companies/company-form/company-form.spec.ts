@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -38,5 +38,23 @@ describe('Buscar CNPJ', () => {
     expect(form.form.controls.email.value).toBe('contato@kassime.com.br');
     expect(form.form.controls.postalCode.valid).toBe(true);
     expect(form.form.controls.phone.valid).toBe(true);
+  });
+
+  it('vindo do painel com ?cnpj, preenche e busca sozinho', async () => {
+    const service = { findByCnpjInBrasilApi: vi.fn(() => of({ legalName: 'Empresa X', postalCode: '85851030', phone: '4535721512' })) };
+    await TestBed.configureTestingModule({
+      imports: [CompanyForm],
+      providers: [
+        provideRouter([]),
+        { provide: CompanyService, useValue: service },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({ cnpj: '11222333000181' }) } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CompanyForm);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.controls.cnpj.value).toBe('11.222.333/0001-81');
+    expect(service.findByCnpjInBrasilApi).toHaveBeenCalledWith('11.222.333/0001-81');
+    expect(fixture.componentInstance.form.controls.legalName.value).toBe('Empresa X');
   });
 });

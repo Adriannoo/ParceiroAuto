@@ -18,6 +18,7 @@ import { AccountCheck } from './pages/bank-accounts/account-check/account-check'
 import { TransactionList } from './pages/transactions/transaction-list/transaction-list';
 import { TransactionForm } from './pages/transactions/transaction-form/transaction-form';
 import { authGuard } from './guards/auth.guard';
+import { companyRequiredGuard } from './guards/company-required.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -46,6 +47,7 @@ export const routes: Routes = [
 
       {
         path: 'transactions',
+        canActivate: [companyRequiredGuard],
         children: [
           { path: '', component: TransactionList, title: 'Lançamentos' },
           { path: 'new', component: TransactionForm, title: 'Novo lançamento' },
@@ -56,6 +58,7 @@ export const routes: Routes = [
 
       {
         path: 'bank-accounts',
+        canActivate: [companyRequiredGuard],
         children: [
           { path: '', component: BankAccountList, title: 'Contas bancárias' },
           { path: 'new', component: BankAccountForm, title: 'Nova conta bancária' },
@@ -64,7 +67,7 @@ export const routes: Routes = [
           { path: '**', redirectTo: '' },
         ],
       },
-      { path: 'reports', component: Reports, title: 'Relatórios' },
+      { path: 'reports', component: Reports, title: 'Relatórios', canActivate: [companyRequiredGuard] },
     ],
   },
 ];

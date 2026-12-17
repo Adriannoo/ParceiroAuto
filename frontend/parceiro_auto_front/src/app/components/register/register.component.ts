@@ -109,7 +109,8 @@ export class RegisterComponent {
     }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigate(['/companies/new']);
+        // Conta nova cai no painel, que mostra a trilha do começo.
+        this.router.navigate(['/dashboard']);
       },
       error: (err) => {
         this.loading.set(false);

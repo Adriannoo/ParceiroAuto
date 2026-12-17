@@ -1,6 +1,8 @@
 <header class="page-header">
   <p class="pa-label">{{ today }}</p>
-  <a routerLink="/transactions/new" class="link">Novo lançamento completo</a>
+  @if (companyId()) {
+    <a routerLink="/transactions/new" class="link">Novo lançamento completo</a>
+  }
 </header>
 
 @if (error()) {
@@ -10,12 +12,11 @@
 @if (loading()) {
   <p class="muted" aria-busy="true">Carregando a visão geral…</p>
 } @else if (!companyId()) {
-  <div class="pa-empty">
-    <h2>Escolha ou cadastre uma empresa</h2>
-    <p>Os números aparecem aqui assim que houver lançamentos da empresa.</p>
-    <a routerLink="/companies/new" class="btn btn-primary">Cadastrar empresa</a>
-  </div>
+  <app-first-steps [step]="1" />
 } @else {
+  @if (firstStep(); as step) {
+    <app-first-steps [step]="step" />
+  }
 
   <app-free-balance [companyId]="companyId()!" [refresh]="version()" />
 

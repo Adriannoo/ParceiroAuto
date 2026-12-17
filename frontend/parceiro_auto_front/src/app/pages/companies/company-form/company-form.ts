@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CompanyService } from '../company.service';
+import { CurrentCompanyService } from '../../../services/current-company.service';
 import { LEGAL_NATURES, COMPANY_SIZES, TAX_REGIMES, STATES, LegalNature, TaxRegime, CompanySize } from '../company.model';
 import {
   cnpjValidator,
@@ -21,6 +22,7 @@ export class CompanyForm implements OnInit {
   private companyService = inject(CompanyService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private currentCompany = inject(CurrentCompanyService);
 
   taxRegimes = TAX_REGIMES;
   companySizes = COMPANY_SIZES;
@@ -70,6 +72,14 @@ export class CompanyForm implements OnInit {
       }
       this.companyId.set(Number(id));
       this.load(Number(id));
+      return;
+    }
+
+    // Vindo do "Primeiro passo": o CNPJ já chega digitado e a busca na Receita roda sozinha.
+    const cnpj = this.route.snapshot.queryParamMap.get('cnpj');
+    if (cnpj) {
+      this.form.controls.cnpj.setValue(formatCnpj(cnpj));
+      if (this.form.controls.cnpj.valid) this.searchByCnpj();
     }
   }
 
@@ -134,7 +144,15 @@ export class CompanyForm implements OnInit {
       : this.companyService.create(data);
 
     request.subscribe({
-      next: () => this.router.navigate(['/companies']),
+      next: (saved) => {
+        if (id) {
+          this.router.navigate(['/companies']);
+          return;
+        }
+        // Empresa nova vira a atual e o painel mostra o próximo passo (a conta).
+        this.currentCompany.setCurrentCompanyId(saved.id);
+        this.router.navigate(['/dashboard']);
+      },
       error: () => {
         this.error.set('Não foi possível salvar. Tente novamente.');
         this.saving.set(false);
