@@ -7,6 +7,7 @@ import br.edu.uniamerica.parceiro_auto.controller.dto.user.UserResponseDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.mapper.UserMapper;
 import br.edu.uniamerica.parceiro_auto.entity.User;
 import br.edu.uniamerica.parceiro_auto.security.JwtService;
+import br.edu.uniamerica.parceiro_auto.service.EmailDomainChecker;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -25,10 +26,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserController {
     private final UserService userService;
     private final JwtService jwtService;
+    private final EmailDomainChecker emailDomainChecker;
 
-    public UserController(UserService userService, JwtService jwtService) {
+    public UserController(UserService userService, JwtService jwtService, EmailDomainChecker emailDomainChecker) {
         this.userService = userService;
         this.jwtService = jwtService;
+        this.emailDomainChecker = emailDomainChecker;
     }
 
     // Endpoint para criar um novo usuario
@@ -39,6 +42,7 @@ public class UserController {
     @SecurityRequirements // rota publica: no Swagger aparece sem cadeado
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Criado com sucesso", useReturnTypeSchema = true)
     public ResponseEntity<ApiResponse<AuthResponseDTO>> create(@Valid @RequestBody UserRegistrationDTO dto) {
+        emailDomainChecker.requireReceivesMail(dto.login());
         User user = userService.createUser(dto.login(), dto.password(), dto.name());
 
         return ResponseEntity.status(HttpStatus.CREATED)

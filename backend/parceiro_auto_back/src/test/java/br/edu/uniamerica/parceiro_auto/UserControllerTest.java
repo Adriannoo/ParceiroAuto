@@ -8,6 +8,9 @@ import br.edu.uniamerica.parceiro_auto.security.SecurityErrorHandler;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import br.edu.uniamerica.parceiro_auto.service.EmailDomainChecker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -31,6 +34,7 @@ class UserControllerTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private UserService service;
     @MockitoBean private JwtService jwtService;
+    @MockitoBean private EmailDomainChecker emailDomainChecker;
 
     @BeforeEach
     void setUp() {
@@ -139,17 +143,52 @@ class UserControllerTest {
     @Test
     void createsUserAndReturnsToken() throws Exception {
         // Arrange
-        when(service.createUser("aluno", "senha123", "Aluno")).thenReturn(user());
+        when(service.createUser("aluno@empresa.com.br", "Senha@123", "Aluno")).thenReturn(user());
 
         // Act
         var result = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"login\":\"aluno\",\"password\":\"senha123\",\"name\":\"Aluno\"}"));
+                .content("{\"login\":\"aluno@empresa.com.br\",\"password\":\"Senha@123\",\"name\":\"Aluno\"}"));
 
         // Assert
         result.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.dados.token").value("jwt-gerado"))
                 .andExpect(jsonPath("$.dados.user.name").value("Aluno"));
-        verify(service).createUser("aluno", "senha123", "Aluno");
+        verify(emailDomainChecker).requireReceivesMail("aluno@empresa.com.br");
+        verify(service).createUser("aluno@empresa.com.br", "Senha@123", "Aluno");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "aluno, Senha@123, login",
+            "aluno@empresa, Senha@123, login",
+            "aluno@empresa.com.br, senha123, password",
+            "aluno@empresa.com.br, Senha1234, password",
+            "aluno@empresa.com.br, Se@1, password"
+    })
+    void rejectsWeakPasswordOrMalformedEmail(String login, String password, String field) throws Exception {
+        // Act
+        var result = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"%s\",\"password\":\"%s\",\"name\":\"Aluno\"}".formatted(login, password)));
+
+        // Assert
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.dados." + field).exists());
+        verifyNoInteractions(service, emailDomainChecker);
+    }
+
+    @Test
+    void rejectsDomainThatDoesNotReceiveMail() throws Exception {
+        // Arrange
+        doThrow(new IllegalArgumentException("O domínio asdasd.com não recebe e-mails. Confira o endereço."))
+                .when(emailDomainChecker).requireReceivesMail("fulano@asdasd.com");
+
+        // Act
+        var result = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"fulano@asdasd.com\",\"password\":\"Senha@123\",\"name\":\"Fulano\"}"));
+
+        // Assert
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("O domínio asdasd.com não recebe e-mails. Confira o endereço."));
+        verifyNoInteractions(service);
     }
 
     @Test

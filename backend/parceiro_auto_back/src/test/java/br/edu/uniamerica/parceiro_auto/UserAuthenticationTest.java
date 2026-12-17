@@ -42,13 +42,13 @@ class UserAuthenticationTest {
 
         // Cadastro devolve o token: o usuario ja entra logado.
         String body = """
-                {"login":"aluno@example.com","password":" senha de teste ","name":"Aluno"}
+                {"login":"aluno@example.com","password":" Senha de teste 1 ","name":"Aluno"}
                 """;
         var registration = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.dados.user.name").value("Aluno"))
                 .andExpect(jsonPath("$.dados.user.password").doesNotExist()).andReturn();
-        assertThat(users.findByLogin("aluno@example.com").getPassword()).isNotEqualTo(" senha de teste ");
+        assertThat(users.findByLogin("aluno@example.com").getPassword()).isNotEqualTo(" Senha de teste 1 ");
         String registrationToken = token(registration);
         // O servidor nao cria sessao (STATELESS).
         assertThat(registration.getRequest().getSession(false)).isNull();
@@ -143,7 +143,7 @@ class UserAuthenticationTest {
 
     private MvcResult register(String login, String name) throws Exception {
         return mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"%s\",\"password\":\"senha123\",\"name\":\"%s\"}".formatted(login, name)))
+                        .content("{\"login\":\"%s\",\"password\":\"Senha@123\",\"name\":\"%s\"}".formatted(login, name)))
                 .andExpect(status().isCreated()).andReturn();
     }
 

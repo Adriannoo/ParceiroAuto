@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Logo } from '../../shared/logo/logo';
 import {
   FormBuilder,
@@ -11,6 +12,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { EMAIL_PATTERN, PASSWORD_RULES, strongPassword, suggestEmail } from './registration-rules';
 
 @Component({
   selector: 'app-register',
@@ -24,23 +26,40 @@ export class RegisterComponent {
   private router = inject(Router);
   private fb = inject(FormBuilder);
 
-  form: FormGroup;
+  readonly rules = PASSWORD_RULES;
+  form: FormGroup = this.fb.group(
+    {
+      name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]],
+      email: ['', [Validators.required, Validators.pattern(EMAIL_PATTERN), Validators.maxLength(50)]],
+      password: ['', [Validators.required, Validators.maxLength(100), strongPassword]],
+      confirmPassword: ['', [Validators.required]]
+    },
+    {
+      validators: this.passwordsMatch
+    }
+  );
   formSubmitted = signal(false);
   loading = signal(false);
   error = signal<string | null>(null);
 
-  constructor() {
-    this.form = this.fb.group(
-      {
-        name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]],
-        email: ['', [Validators.required, Validators.email, Validators.maxLength(50)]],
-        password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
-        confirmPassword: ['', [Validators.required]]
-      },
-      {
-        validators: this.passwordsMatch
-      }
-    );
+  /** Senha atual, para acender as regras enquanto a pessoa digita. */
+  readonly passwordValue = toSignal(this.form.controls['password'].valueChanges, { initialValue: '' });
+  readonly emailValue = toSignal(this.form.controls['email'].valueChanges, { initialValue: '' });
+
+  ruleMet(test: (value: string) => boolean): boolean {
+    return test(String(this.passwordValue() ?? ''));
+  }
+
+  metCount(): number {
+    return this.rules.filter((rule) => this.ruleMet(rule.test)).length;
+  }
+
+  emailSuggestion(): string | null {
+    return suggestEmail(String(this.emailValue() ?? ''));
+  }
+
+  useSuggestion(email: string): void {
+    this.form.controls['email'].setValue(email);
   }
 
   get nameControl() {
@@ -85,7 +104,7 @@ export class RegisterComponent {
 
     this.authService.register({
       name,
-      email,
+      email: String(email).trim().toLowerCase(),
       password: password,
     }).subscribe({
       next: () => {
