@@ -46,4 +46,15 @@ public class EmailVerification {
 
     @Column(nullable = false)
     private int attempts;
+
+    // Quando o cadastro pendente comecou (o reenvio nao muda).
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    // Janela de 1 hora do teto de envios e quantos codigos sairam nela.
+    @Column(name = "window_started_at", nullable = false)
+    private Instant windowStartedAt;
+
+    @Column(nullable = false)
+    private int sends;
 }

@@ -1,5 +1,6 @@
 package br.edu.uniamerica.parceiro_auto.service;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
@@ -30,7 +31,7 @@ public class UserService {
             );
         }
 
-        String normalizedLogin = login.trim();
+        String normalizedLogin = normalizeLogin(login);
 
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException(
@@ -38,13 +39,13 @@ public class UserService {
             );
         }
 
-        log.info("Criando usuario com login:({})", normalizedLogin);
+        log.info("Criando usuario");
 
         // Verifica se já existe um usuário com o mesmo login.
         User existingUser = userRepository.findByLogin(normalizedLogin);
 
         if (existingUser != null) {
-            log.warn("Login:({}) ja esta em uso", normalizedLogin);
+            log.warn("Cadastro recusado: login ja esta em uso por usuario id:({})", existingUser.getId());
             throw new BusinessRuleException(
                     "Já existe um usuário com esse login"
             );
@@ -63,7 +64,7 @@ public class UserService {
 
     public User createUser(String login, String password, String name) {
         User user = createUser(login, password);
-        user.setName(name == null || name.isBlank() ? login.trim() : name.trim());
+        user.setName(name == null || name.isBlank() ? user.getLogin() : name.trim());
         return userRepository.save(user);
     }
 
@@ -77,7 +78,7 @@ public class UserService {
             );
         }
 
-        String normalizedLogin = login.trim();
+        String normalizedLogin = normalizeLogin(login);
 
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException(
@@ -85,18 +86,17 @@ public class UserService {
             );
         }
 
-        log.info("Tentativa de login para usuario:({})", normalizedLogin);
 
         User user = userRepository.findByLogin(normalizedLogin);
 
         if (user == null) {
-            log.warn("Login falhou: usuario:({}) nao encontrado", normalizedLogin);
+            log.warn("Login falhou: usuario nao encontrado");
             return null;
         }
 
         // Compara usando o salt e o algoritmo presentes no hash armazenado.
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            log.warn("Login falhou: senha incorreta para usuario:({})", normalizedLogin);
+            log.warn("Login falhou: senha incorreta para usuario id:({})", user.getId());
             return null;
         }
 
@@ -123,6 +123,18 @@ public class UserService {
             return null;
         }
 
-        return userRepository.findByLogin(login.trim());
+        return userRepository.findByLogin(normalizeLogin(login));
+    }
+
+    // Conta pendente ha mais de 24 h assumida por um cadastro novo: senha e nome passam a ser os novos.
+    public User replacePendingCredentials(User user, String password, String name) {
+        user.setPassword(passwordEncoder.encode(password));
+        user.setName(name == null || name.isBlank() ? user.getLogin() : name.trim());
+        return userRepository.save(user);
+    }
+
+    // E-mail nao diferencia maiusculas: o login e sempre gravado e buscado em minusculas.
+    public static String normalizeLogin(String login) {
+        return login.trim().toLowerCase(Locale.ROOT);
     }
 }

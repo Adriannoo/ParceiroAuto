@@ -104,27 +104,42 @@ NG_CLI_ANALYTICS=false npm run build
 echo "==> 7/9 Publicacao do backend (variaveis de ambiente e servico systemd)"
 cp "$SRC_DIR"/backend/parceiro_auto_back/target/*-SNAPSHOT.jar "$APP_DIR/app.jar"
 # Reaproveita o segredo do JWT entre deploys: gerar outro derrubaria todas as sessoes
-JWT_SECRET="$(grep -s '^JWT_SECRET=' /etc/parceiroauto.env | cut -d= -f2- || true)"
+# Le um valor do env do deploy anterior, com ou sem aspas em volta.
+env_anterior() { grep -s "^$1=" /etc/parceiroauto.env | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+JWT_SECRET="$(env_anterior JWT_SECRET)"
 if [[ -z "$JWT_SECRET" ]]; then
   JWT_SECRET="$(openssl rand -base64 48)"
 fi
-# E-mail do codigo de confirmacao (SMTP2GO): vem do ambiente ou fica o valor do deploy anterior.
+# E-mail do codigo de confirmacao (SMTP): vem do ambiente ou fica o valor do deploy anterior.
 # Sem MAIL_USERNAME, MAIL_PASSWORD e MAIL_FROM o cadastro de contas novas nao consegue enviar o codigo.
 for var in MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
   if [[ -z "${!var:-}" ]]; then
-    printf -v "$var" '%s' "$(grep -s "^$var=" /etc/parceiroauto.env | cut -d= -f2- || true)"
+    printf -v "$var" '%s' "$(env_anterior "$var")"
   fi
   [[ -n "${!var}" ]] || echo "AVISO: $var nao definida; o envio do codigo de confirmacao vai falhar."
 done
-cat > /etc/parceiroauto.env <<EOF
-DB_URL=jdbc:postgresql://localhost:5432/$DB_NAME
-DB_USER=$DB_USER
-DB_PASSWORD=$DB_PASSWORD
-JWT_SECRET=$JWT_SECRET
-MAIL_USERNAME=$MAIL_USERNAME
-MAIL_PASSWORD=$MAIL_PASSWORD
-MAIL_FROM=$MAIL_FROM
+# O systemd le o arquivo com aspas: cada valor vai entre aspas duplas. Aspas, barra invertida
+# e quebra de linha mudariam o valor no caminho, entao sao recusadas aqui com aviso claro.
+for var in DB_USER DB_PASSWORD JWT_SECRET MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
+  case "${!var}" in
+    *'"'* | *'\'* | *$'\n'*)
+      echo "ERRO: $var tem aspas, barra invertida ou quebra de linha; troque o valor e rode de novo."
+      exit 1 ;;
+  esac
+done
+# umask 077: o arquivo ja nasce legivel so pelo root, sem janela com permissao aberta.
+(
+  umask 077
+  cat > /etc/parceiroauto.env <<EOF
+DB_URL="jdbc:postgresql://localhost:5432/$DB_NAME"
+DB_USER="$DB_USER"
+DB_PASSWORD="$DB_PASSWORD"
+JWT_SECRET="$JWT_SECRET"
+MAIL_USERNAME="$MAIL_USERNAME"
+MAIL_PASSWORD="$MAIL_PASSWORD"
+MAIL_FROM="$MAIL_FROM"
 EOF
+)
 chmod 600 /etc/parceiroauto.env
 
 cat > /etc/systemd/system/parceiroauto.service <<EOF
@@ -156,6 +171,8 @@ echo "==> 9/9 Nginx (Angular + proxy da /api + fallback SPA + limite de login)"
 cat > /etc/nginx/sites-available/parceiroauto <<'EOF'
 # Limita tentativas de login por IP (protege contra forca bruta): 10 por minuto.
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+# Cadastro, confirmacao e reenvio do codigo: 6 por minuto por IP (cada um dispara e-mail ou confere codigo).
+limit_req_zone $binary_remote_addr zone=signup:10m rate=6r/m;
 
 server {
     listen 80 default_server;
@@ -165,6 +182,14 @@ server {
 
     location = /api/users/login {
         limit_req zone=login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location ~ ^/api/users(/verify-email(/resend)?)?$ {
+        limit_req zone=signup burst=5 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;

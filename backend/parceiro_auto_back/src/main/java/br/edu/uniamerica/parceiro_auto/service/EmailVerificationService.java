@@ -20,8 +20,9 @@ import java.time.Instant;
 
 /**
  * Confirmacao do e-mail por codigo de 6 digitos.
- * Regras: vale 10 minutos, aceita 5 tentativas e so pode ser reenviado a cada 60 segundos.
- * O banco guarda apenas o hash do codigo.
+ * Regras: vale 10 minutos, aceita 5 tentativas e so pode ser reenviado a cada 60 segundos,
+ * com no maximo 3 codigos por hora (o reenvio zera as tentativas, entao o teto por hora
+ * limita os palpites a 15 por hora). O banco guarda apenas o hash do codigo.
  */
 @Slf4j
 @Service
@@ -32,6 +33,10 @@ public class EmailVerificationService {
     public static final int VALID_MINUTES = 10;
     static final int MAX_ATTEMPTS = 5;
     static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
+    static final int MAX_SENDS_PER_WINDOW = 3;
+    static final Duration SEND_WINDOW = Duration.ofHours(1);
+    // Depois disso, um cadastro novo com o mesmo e-mail assume a conta que nunca foi confirmada.
+    static final Duration PENDING_REPLACEABLE_AFTER = Duration.ofHours(24);
 
     static final String INVALID = "Código inválido ou vencido. Confira o e-mail ou peça um novo código.";
     static final String TOO_MANY = "Muitas tentativas com este código. Peça um novo código.";
@@ -45,7 +50,28 @@ public class EmailVerificationService {
 
     // Chamado no cadastro, na mesma transacao. O e-mail sai depois do commit (VerificationMailListener).
     public void start(User user) {
-        issue(user, new EmailVerification());
+        restart(user, new EmailVerification());
+    }
+
+    /** A conta nunca confirmada ja passou de 24 h desde o cadastro e pode ser assumida por outro cadastro. */
+    @Transactional(readOnly = true)
+    public boolean isReplaceable(User user) {
+        return verificationRepository.findByUser(user)
+                .map(v -> !now().isBefore(v.getCreatedAt().plus(PENDING_REPLACEABLE_AFTER)))
+                .orElse(true);
+    }
+
+    // Cadastro novo por cima de uma conta pendente antiga: tudo recomeca, inclusive o teto de envios.
+    public void restartPending(User user) {
+        restart(user, verificationRepository.findByUser(user).orElseGet(EmailVerification::new));
+    }
+
+    private void restart(User user, EmailVerification verification) {
+        Instant now = now();
+        verification.setCreatedAt(now);
+        verification.setWindowStartedAt(now);
+        verification.setSends(0);
+        issue(user, verification);
     }
 
     /**
@@ -57,9 +83,23 @@ public class EmailVerificationService {
         if (user == null || user.isEmailVerified()) {
             return;
         }
-        EmailVerification verification = verificationRepository.findByUser(user).orElseGet(EmailVerification::new);
-        if (verification.getSentAt() != null && now().isBefore(verification.getSentAt().plus(RESEND_COOLDOWN))) {
+        // Trava a linha: dois reenvios ao mesmo tempo nao geram dois codigos nem furam o teto.
+        EmailVerification verification = verificationRepository.findForCheck(user).orElse(null);
+        if (verification == null) {
+            restart(user, new EmailVerification());
+            return;
+        }
+        Instant now = now();
+        if (now.isBefore(verification.getSentAt().plus(RESEND_COOLDOWN))) {
             log.info("Reenvio ignorado: usuario id:({}) pediu antes de {}s", user.getId(), RESEND_COOLDOWN.toSeconds());
+            return;
+        }
+        if (!now.isBefore(verification.getWindowStartedAt().plus(SEND_WINDOW))) {
+            verification.setWindowStartedAt(now);
+            verification.setSends(0);
+        }
+        if (verification.getSends() >= MAX_SENDS_PER_WINDOW) {
+            log.warn("Reenvio ignorado: usuario id:({}) atingiu {} codigos na hora", user.getId(), MAX_SENDS_PER_WINDOW);
             return;
         }
         issue(user, verification);
@@ -102,13 +142,13 @@ public class EmailVerificationService {
         verification.setSentAt(now);
         verification.setExpiresAt(now.plus(Duration.ofMinutes(VALID_MINUTES)));
         verification.setAttempts(0);
+        verification.setSends(verification.getSends() + 1);
         verificationRepository.save(verification);
-        events.publishEvent(new VerificationCodeIssued(user.getLogin(),
-                user.getName() == null ? user.getLogin() : user.getName(), code, VALID_MINUTES));
+        events.publishEvent(new VerificationCodeIssued(user.getLogin(), code, VALID_MINUTES));
     }
 
     private User findUser(String login) {
-        return login == null || login.isBlank() ? null : userRepository.findByLogin(login.trim());
+        return login == null || login.isBlank() ? null : userRepository.findByLogin(UserService.normalizeLogin(login));
     }
 
     private Instant now() {

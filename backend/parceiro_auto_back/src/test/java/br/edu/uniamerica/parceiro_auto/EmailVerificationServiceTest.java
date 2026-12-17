@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-// Regras do codigo: 6 digitos, 10 minutos, 5 tentativas e reenvio a cada 60 segundos.
+// Regras do codigo: 6 digitos, 10 minutos, 5 tentativas, reenvio a cada 60 segundos e 3 codigos por hora.
 class EmailVerificationServiceTest {
 
     private final EmailVerificationRepository verifications = mock(EmailVerificationRepository.class);
@@ -68,7 +68,8 @@ class EmailVerificationServiceTest {
     void rightCodeConfirmsOnceAndDeletesTheCode() {
         service.start(user);
 
-        User confirmed = service.confirm(" ana@empresa.com.br ", " " + sentCode() + " ");
+        // O login vem com espacos e maiusculas: a busca e sempre em minusculas.
+        User confirmed = service.confirm(" ANA@Empresa.com.br ", " " + sentCode() + " ");
 
         assertThat(confirmed.isEmailVerified()).isTrue();
         verify(verifications).delete(stored);
@@ -117,6 +118,57 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    void codeStillWorksAtTheExactExpiryInstant() {
+        service.start(user);
+        String code = sentCode();
+        clock.advance(Duration.ofMinutes(10));
+
+        assertThat(service.confirm("ana@empresa.com.br", code).isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void atMostThreeCodesPerHourSoResendCannotBuyUnlimitedGuesses() {
+        service.start(user);
+        clock.advance(Duration.ofMinutes(1));
+        service.resend("ana@empresa.com.br");
+        clock.advance(Duration.ofMinutes(1));
+        service.resend("ana@empresa.com.br");
+        verify(events, times(3)).publishEvent(any(VerificationCodeIssued.class));
+
+        // Quarto pedido na mesma hora: ignorado, e as tentativas do codigo atual nao voltam a zero.
+        stored.setAttempts(5);
+        clock.advance(Duration.ofMinutes(1));
+        service.resend("ana@empresa.com.br");
+        verify(events, times(3)).publishEvent(any(VerificationCodeIssued.class));
+        assertThat(stored.getAttempts()).isEqualTo(5);
+
+        // Uma hora depois do primeiro envio a janela recomeca.
+        clock.advance(Duration.ofMinutes(57));
+        service.resend("ana@empresa.com.br");
+        verify(events, times(4)).publishEvent(any(VerificationCodeIssued.class));
+        assertThat(stored.getAttempts()).isZero();
+        assertThat(stored.getSends()).isEqualTo(1);
+    }
+
+    @Test
+    void pendingAccountCanBeTakenOverOnlyAfterTwentyFourHoursEvenWithResends() {
+        service.start(user);
+        clock.advance(Duration.ofHours(23));
+        service.resend("ana@empresa.com.br");
+        assertThat(service.isReplaceable(user)).isFalse();
+
+        clock.advance(Duration.ofHours(1));
+        assertThat(service.isReplaceable(user)).isTrue();
+
+        // O cadastro novo recomeca tudo: prazo de 24 h, teto de envios e tentativas.
+        stored.setAttempts(4);
+        service.restartPending(user);
+        assertThat(service.isReplaceable(user)).isFalse();
+        assertThat(stored.getAttempts()).isZero();
+        assertThat(stored.getSends()).isEqualTo(1);
+    }
+
+    @Test
     void resendIsSilentForUnknownOrConfirmedAccounts() {
         service.resend("ninguem@empresa.com.br");
         user.setEmailVerified(true);
@@ -130,7 +182,6 @@ class EmailVerificationServiceTest {
         ArgumentCaptor<VerificationCodeIssued> event = ArgumentCaptor.forClass(VerificationCodeIssued.class);
         verify(events, atLeastOnce()).publishEvent(event.capture());
         assertThat(event.getValue().email()).isEqualTo("ana@empresa.com.br");
-        assertThat(event.getValue().name()).isEqualTo("Ana");
         assertThat(event.getValue().validMinutes()).isEqualTo(10);
         assertThat(event.getValue().toString()).doesNotContain(event.getValue().code());
         return event.getValue().code();

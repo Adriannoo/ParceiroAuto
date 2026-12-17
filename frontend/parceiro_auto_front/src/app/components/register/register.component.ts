@@ -19,7 +19,6 @@ import { EMAIL_PATTERN, PASSWORD_RULES, strongPassword, suggestEmail } from './r
   standalone: true,
   imports: [ReactiveFormsModule, CommonModule, RouterLink, Logo],
   templateUrl: './register.component.html',
-  styleUrl: './register.component.scss',
 })
 export class RegisterComponent {
   private authService = inject(AuthService);

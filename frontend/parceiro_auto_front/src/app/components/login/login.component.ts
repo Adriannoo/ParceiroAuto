@@ -9,7 +9,6 @@ import { AuthService, EmailNotConfirmedError } from '../../services/auth.service
   selector: 'app-login',
   imports: [RouterLink, FormsModule, CommonModule, Logo],
   templateUrl: './login.component.html',
-  styleUrl: './login.component.scss'
 })
 export class LoginComponent {
   private authService = inject(AuthService);

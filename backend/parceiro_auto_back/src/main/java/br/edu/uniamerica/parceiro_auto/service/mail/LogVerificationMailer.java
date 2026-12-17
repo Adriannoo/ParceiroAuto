@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class LogVerificationMailer implements VerificationMailer {
 
     @Override
-    public void sendCode(String email, String name, String code, int validMinutes) {
+    public void sendCode(String email, String code, int validMinutes) {
         log.warn("[app.mail.mode=log] Codigo de confirmacao para {}: {} (vale {} min)", email, code, validMinutes);
     }
 }

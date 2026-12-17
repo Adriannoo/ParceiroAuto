@@ -23,7 +23,7 @@ public class VerificationMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void send(VerificationCodeIssued event) {
         try {
-            mailer.sendCode(event.email(), event.name(), event.code(), event.validMinutes());
+            mailer.sendCode(event.email(), event.code(), event.validMinutes());
         } catch (MailDeliveryException ex) {
             // O SmtpVerificationMailer ja registrou o motivo; aqui so impede que a falha se perca.
             log.warn("Codigo nao enviado; a pessoa pode pedir outro pela tela");

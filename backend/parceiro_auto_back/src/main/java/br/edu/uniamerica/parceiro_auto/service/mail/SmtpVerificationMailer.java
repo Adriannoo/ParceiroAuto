@@ -8,7 +8,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
-// Envio real por SMTP (SMTP2GO). Usuario, senha e remetente vem so das variaveis de ambiente.
+// Envio real por SMTP (Gmail, SMTP2GO ou outro). Usuario, senha e remetente vem so das variaveis de ambiente.
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "app.mail.mode", havingValue = "smtp", matchIfMissing = true)
@@ -26,7 +26,7 @@ public class SmtpVerificationMailer implements VerificationMailer {
     }
 
     @Override
-    public void sendCode(String email, String name, String code, int validMinutes) {
+    public void sendCode(String email, String code, int validMinutes) {
         if (from.isBlank()) {
             // Sem remetente a mensagem nem chega a ser montada ("Could not parse mail").
             log.error("Falha ao enviar o codigo de confirmacao: MAIL_FROM nao definido");
@@ -37,19 +37,20 @@ public class SmtpVerificationMailer implements VerificationMailer {
         message.setTo(email);
         message.setSubject(code + " é o seu código do Parceiro Auto");
         message.setText("""
-                Olá, %s.
+                Olá!
 
                 Seu código para confirmar o e-mail no Parceiro Auto é:
 
                 %s
 
                 Ele vale por %d minutos. Se você não pediu este cadastro, ignore esta mensagem.
-                """.formatted(name, code, validMinutes));
+                """.formatted(code, validMinutes));
         try {
             mailSender.send(message);
             log.info("Codigo de confirmacao enviado por e-mail");
         } catch (MailException ex) {
-            log.error("Falha ao enviar o codigo de confirmacao: {}", ex.getMessage());
+            // So o tipo do erro: a mensagem do servidor SMTP pode trazer o endereco de quem se cadastrou.
+            log.error("Falha ao enviar o codigo de confirmacao: {}", ex.getMostSpecificCause().getClass().getSimpleName());
             throw new MailDeliveryException();
         }
     }

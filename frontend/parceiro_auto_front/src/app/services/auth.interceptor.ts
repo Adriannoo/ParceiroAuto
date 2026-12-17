@@ -28,7 +28,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         router.navigate(['/login'], { queryParams: { motivo: 'expirada' } });
       }
 
-      if (isApi && error.status === 403) {
+      // Login com o e-mail ainda não confirmado também é 403, mas a tela leva para o código: sem aviso de permissão.
+      const isEmailPending = error.error?.dados === 'EMAIL_NAO_CONFIRMADO';
+      if (isApi && error.status === 403 && !isEmailPending) {
         toast.show(`Sem permissão. ${error.error?.mensagem || 'Você não tem acesso a este recurso.'}`, 'error');
       }
 

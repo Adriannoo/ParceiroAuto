@@ -1,5 +1,8 @@
-/* Tela de entrada (login e cadastro): coluna única com a logo, sem cartão. */
-:host {
+/* Telas de entrada (login, cadastro e código): coluna única com a logo, sem cartão.
+   Fica no CSS global (styles.scss), carregado uma vez, em vez de repetido em cada tela. */
+app-login,
+app-register,
+app-verify-email {
   display: block;
 }
 

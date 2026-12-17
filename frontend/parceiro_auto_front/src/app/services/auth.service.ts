@@ -34,6 +34,11 @@ export function apiErrorMessage(error: HttpErrorResponse): string {
   return error.error?.mensagem || 'Não foi possível acessar o servidor. Tente novamente.';
 }
 
+// E-mail não diferencia maiúsculas: a API grava e busca o login sempre em minúsculas.
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -46,12 +51,12 @@ export class AuthService {
   }
 
   login(email: string, password: string): Observable<User> {
-    return this.authenticate('/login', { login: email.trim(), password });
+    return this.authenticate('/login', { login: normalizeEmail(email), password });
   }
 
   /** Cria a conta; ela só entra depois de confirmar o código enviado por e-mail. */
   register(data: UserRegistration): Observable<VerificationPending> {
-    const body = { login: data.email.trim(), password: data.password, name: data.name.trim() };
+    const body = { login: normalizeEmail(data.email), password: data.password, name: data.name.trim() };
     return this.http.post<ApiResponse<VerificationPending>>(this.apiUrl, body).pipe(
       map(response => response.dados),
       catchError(error => throwError(() => new Error(apiErrorMessage(error)))),
@@ -60,12 +65,12 @@ export class AuthService {
 
   /** Confirma o e-mail com o código; a resposta já traz o token, então entra direto. */
   confirmEmail(email: string, code: string): Observable<User> {
-    return this.authenticate('/verify-email', { login: email.trim(), code: code.trim() });
+    return this.authenticate('/verify-email', { login: normalizeEmail(email), code: code.trim() });
   }
 
   /** Pede um código novo. O servidor responde igual exista a conta ou não. */
   resendCode(email: string): Observable<void> {
-    return this.http.post<ApiResponse<null>>(`${this.apiUrl}/verify-email/resend`, { login: email.trim() }).pipe(
+    return this.http.post<ApiResponse<null>>(`${this.apiUrl}/verify-email/resend`, { login: normalizeEmail(email) }).pipe(
       map(() => undefined),
       catchError(error => throwError(() => new Error(apiErrorMessage(error)))),
     );

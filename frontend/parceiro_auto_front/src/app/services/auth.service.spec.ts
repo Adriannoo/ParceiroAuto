@@ -23,7 +23,7 @@ describe('Autenticacao com JWT', () => {
 
   it('login salva o token e o usuario, sem cookie de sessao', () => {
     expect(localStorage.getItem('parceiro-auto:users:v1')).toBeNull();
-    service.login(' aluno@example.com ', ' senha ').subscribe();
+    service.login(' Aluno@Example.com ', ' senha ').subscribe();
     const request = http.expectOne(base + '/login');
     expect(request.request.body).toEqual({ login: user.login, password: ' senha ' });
     expect(request.request.withCredentials).toBe(false);
