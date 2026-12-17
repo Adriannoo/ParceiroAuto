@@ -30,7 +30,8 @@
   flex-wrap: nowrap;
   gap: var(--space-5);
 
-  a {
+  a,
+  .locked {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -46,6 +47,17 @@
 
     &.active {
       color: var(--text);
+    }
+  }
+
+  /* Sem empresa ainda: aparece, mas não leva a lugar nenhum. */
+  .locked {
+    color: var(--text-3);
+    opacity: 0.6;
+    cursor: not-allowed;
+
+    &:hover {
+      color: var(--text-3);
     }
   }
 }

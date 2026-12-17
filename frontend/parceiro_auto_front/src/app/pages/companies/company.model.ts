@@ -35,7 +35,23 @@ export interface Company {
   active: boolean;
 }
 
-export type CompanyRequest = Omit<Company, 'id' | 'userIds'>;
+export type CompanyRequest = Omit<Company, 'id' | 'userIds'> & {
+  /** Só no cadastro: escolhe as categorias iniciais (ex.: COMERCIO). */
+  businessType?: string;
+};
+
+export interface BusinessTypeCategory {
+  name: string;
+  type: 'ENTRADA' | 'SAIDA';
+}
+
+/** Tipo de negócio e as categorias que a empresa ganha ao ser cadastrada. */
+export interface BusinessType {
+  code: string;
+  name: string;
+  description: string;
+  categories: BusinessTypeCategory[];
+}
 
 export interface CompanyLookup {
   legalName: string;

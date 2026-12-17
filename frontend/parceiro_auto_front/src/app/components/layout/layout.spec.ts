@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EMPTY, of } from 'rxjs';
 import { CompanyService } from '../../pages/companies/company.service';
 import { AuthService } from '../../services/auth.service';
+import { CurrentCompanyService } from '../../services/current-company.service';
 
 import { Layout } from './layout';
 
@@ -34,6 +35,20 @@ describe('Layout', () => {
   });
 
   afterEach(() => localStorage.clear());
+
+  it('sem empresa, Lançamentos, Contas e Relatórios aparecem travados', () => {
+    const context = TestBed.inject(CurrentCompanyService);
+    context.setCompanyCount(0);
+    fixture.detectChanges();
+    const locked = [...element().querySelectorAll('.nav .locked')].map((item) => item.textContent?.trim());
+    expect(locked).toEqual(['Lançamentos', 'Contas', 'Relatórios']);
+    expect(element().querySelector('.nav a[href="/transactions"]')).toBeNull();
+
+    context.setCompanyCount(1);
+    fixture.detectChanges();
+    expect(element().querySelectorAll('.nav .locked').length).toBe(0);
+    expect(element().querySelector('.nav a[href="/transactions"]')).not.toBeNull();
+  });
 
   it('mostra a logo e o menu Ajustes fechado', () => {
     expect(element().querySelector('app-logo')).not.toBeNull();

@@ -40,6 +40,8 @@ export class Layout implements OnInit {
   user = computed(() => this.authService.getCurrentUser());
   companies = signal<Company[]>([]);
   currentCompanyId = this.currentCompanyService.currentCompanyId;
+  /** Sem empresa, só a visão geral (com a trilha) e Empresas ficam abertas. */
+  locked = computed(() => this.currentCompanyService.companyCount() === 0);
   prefsOpen = signal(false);
   /** Posição do sublinhado do menu, medida no link ativo. */
   indicator = signal({ transform: 'scaleX(0)', visible: false });
@@ -83,6 +85,7 @@ export class Layout implements OnInit {
     ).subscribe((companies) => {
       const activeCompanies = companies.filter((company) => company.active);
       this.companies.set(activeCompanies);
+      this.currentCompanyService.setCompanyCount(activeCompanies.length);
       this.currentCompanyService.ensureCompany(activeCompanies.map((company) => company.id));
     });
   }

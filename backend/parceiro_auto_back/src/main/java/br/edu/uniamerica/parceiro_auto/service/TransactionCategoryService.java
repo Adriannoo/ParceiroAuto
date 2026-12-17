@@ -1,5 +1,6 @@
 package br.edu.uniamerica.parceiro_auto.service;
 
+import br.edu.uniamerica.parceiro_auto.entity.BusinessType;
 import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.TransactionCategory;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
@@ -36,20 +37,19 @@ public class TransactionCategoryService {
     }
 
     // Chamado somente no cadastro da empresa, dentro da mesma transacao.
+    // As categorias vem do tipo de negocio escolhido (tabela business_type_category).
     public void createDefaults(Company company) {
-        transactionalCategoryRepository.saveAll(List.of(
-                createDefault(company, "Vendas", TransactionType.ENTRADA),
-                createDefault(company, "Servicos", TransactionType.ENTRADA),
-                createDefault(company, "Pecas", TransactionType.ENTRADA),
-                createDefault(company, "Fornecedores", TransactionType.SAIDA),
-                createDefault(company, "Salarios", TransactionType.SAIDA),
-                createDefault(company, "Impostos", TransactionType.SAIDA),
-                createDefault(company, "Aluguel", TransactionType.SAIDA),
-                createDefault(company, "Energia", TransactionType.SAIDA),
-                createDefault(company, "Manutencao", TransactionType.SAIDA),
-                createDefault(company, "Outros", TransactionType.SAIDA)
-        ));
-        log.info("Categorias padrao criadas para empresa id:({})", company.getId());
+        BusinessType businessType = company.getBusinessType();
+        if (businessType == null) {
+            log.warn("Empresa id:({}) sem tipo de negocio: nenhuma categoria inicial criada", company.getId());
+            return;
+        }
+        List<TransactionCategory> categories = businessType.getCategories().stream()
+                .map(template -> createDefault(company, template.getName(), template.getType()))
+                .toList();
+        transactionalCategoryRepository.saveAll(categories);
+        log.info("{} categorias do tipo {} criadas para empresa id:({})",
+                categories.size(), businessType.getCode(), company.getId());
     }
 
     @Transactional(readOnly = true)

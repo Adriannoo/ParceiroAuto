@@ -5,10 +5,19 @@
 
   <nav class="nav" aria-label="Principal">
     <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Visão geral</a>
-    <a routerLink="/transactions" routerLinkActive="active" ariaCurrentWhenActive="page">Lançamentos</a>
-    <a routerLink="/bank-accounts" routerLinkActive="active" ariaCurrentWhenActive="page">Contas</a>
+    @if (locked()) {
+      <span class="locked" aria-disabled="true" title="Disponível depois de cadastrar a empresa">Lançamentos</span>
+      <span class="locked" aria-disabled="true" title="Disponível depois de cadastrar a empresa">Contas</span>
+    } @else {
+      <a routerLink="/transactions" routerLinkActive="active" ariaCurrentWhenActive="page">Lançamentos</a>
+      <a routerLink="/bank-accounts" routerLinkActive="active" ariaCurrentWhenActive="page">Contas</a>
+    }
     <a routerLink="/companies" routerLinkActive="active" ariaCurrentWhenActive="page">Empresas</a>
-    <a routerLink="/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Relatórios</a>
+    @if (locked()) {
+      <span class="locked" aria-disabled="true" title="Disponível depois de cadastrar a empresa">Relatórios</span>
+    } @else {
+      <a routerLink="/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Relatórios</a>
+    }
     <span class="nav-ind" aria-hidden="true" [style.transform]="indicator().transform" [style.opacity]="indicator().visible ? 1 : 0"></span>
   </nav>
 

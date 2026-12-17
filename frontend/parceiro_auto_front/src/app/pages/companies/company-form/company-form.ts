@@ -1,8 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CompanyService } from '../company.service';
-import { LEGAL_NATURES, COMPANY_SIZES, TAX_REGIMES, STATES, LegalNature, TaxRegime, CompanySize } from '../company.model';
+import { CurrentCompanyService } from '../../../services/current-company.service';
+import { LEGAL_NATURES, COMPANY_SIZES, TAX_REGIMES, STATES, LegalNature, TaxRegime, CompanySize, BusinessType } from '../company.model';
 import {
   cnpjValidator,
   formatPostalCode,
@@ -21,6 +23,7 @@ export class CompanyForm implements OnInit {
   private companyService = inject(CompanyService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private currentCompany = inject(CurrentCompanyService);
 
   taxRegimes = TAX_REGIMES;
   companySizes = COMPANY_SIZES;
@@ -53,7 +56,16 @@ export class CompanyForm implements OnInit {
     email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
 
     active: [true],
+
+    businessType: ['GERAL'],
   });
+
+  /** Tipos de negócio do banco; a escolha define as categorias que a empresa ganha. */
+  businessTypes = signal<BusinessType[]>([]);
+  private chosenType = toSignal(this.form.controls.businessType.valueChanges, { initialValue: 'GERAL' });
+  selectedType = computed(() => this.businessTypes().find((type) => type.code === this.chosenType()) ?? null);
+  selectedIncome = computed(() => this.selectedType()?.categories.filter((c) => c.type === 'ENTRADA') ?? []);
+  selectedExpenses = computed(() => this.selectedType()?.categories.filter((c) => c.type === 'SAIDA') ?? []);
 
   get editing(): boolean {
     return this.companyId() !== null;
@@ -70,6 +82,19 @@ export class CompanyForm implements OnInit {
       }
       this.companyId.set(Number(id));
       this.load(Number(id));
+      return;
+    }
+
+    this.companyService.businessTypes().subscribe({
+      next: (types) => this.businessTypes.set(types),
+      error: () => this.businessTypes.set([]),
+    });
+
+    // Vindo do "Primeiro passo": o CNPJ já chega digitado e a busca na Receita roda sozinha.
+    const cnpj = this.route.snapshot.queryParamMap.get('cnpj');
+    if (cnpj) {
+      this.form.controls.cnpj.setValue(formatCnpj(cnpj));
+      if (this.form.controls.cnpj.valid) this.searchByCnpj();
     }
   }
 
@@ -134,7 +159,15 @@ export class CompanyForm implements OnInit {
       : this.companyService.create(data);
 
     request.subscribe({
-      next: () => this.router.navigate(['/companies']),
+      next: (saved) => {
+        if (id) {
+          this.router.navigate(['/companies']);
+          return;
+        }
+        // Empresa nova vira a atual e o painel mostra o próximo passo (a conta).
+        this.currentCompany.setCurrentCompanyId(saved.id);
+        this.router.navigate(['/dashboard']);
+      },
       error: () => {
         this.error.set('Não foi possível salvar. Tente novamente.');
         this.saving.set(false);
@@ -170,14 +203,15 @@ export class CompanyForm implements OnInit {
         this.form.patchValue({
           legalName: companyData.legalName,
           tradeName: companyData.tradeName,
-          postalCode: companyData.postalCode,
+          postalCode: formatPostalCode(companyData.postalCode ?? ''),
           street: companyData.street,
           streetNumber: companyData.streetNumber,
           neighborhood: companyData.neighborhood,
           city: companyData.city,
           state: companyData.state,
-          phone: companyData.phone,
-          email: companyData.email,
+          // A Receita pode mandar dois telefones ("4535721512 / 4599..."): fica o primeiro.
+          phone: formatPhone((companyData.phone ?? '').split('/')[0]),
+          email: (companyData.email ?? '').trim().toLowerCase(),
         });
       },
       error: () => {

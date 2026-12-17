@@ -1,5 +1,16 @@
 package br.edu.uniamerica.parceiro_auto;
 
+import br.edu.uniamerica.parceiro_auto.service.mail.MailDeliveryException;
+import br.edu.uniamerica.parceiro_auto.service.mail.VerificationMailer;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -30,9 +41,10 @@ class UserAuthenticationTest {
 
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
+    @MockitoBean VerificationMailer mailer;
 
     @Test
-    void registersAndLogsInWithJwtAndBlocksRequestsWithoutValidToken() throws Exception {
+    void registersConfirmsEmailWithCodeAndThenLogsInWithJwt() throws Exception {
         // Sem token: 401 no formato da API.
         mvc.perform(get("/api/users/me")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensagem").exists());
@@ -40,23 +52,45 @@ class UserAuthenticationTest {
         mvc.perform(get("/api/users/me").header("Authorization", "Bearer token-falso"))
                 .andExpect(status().isUnauthorized());
 
-        // Cadastro devolve o token: o usuario ja entra logado.
+        // Cadastro nao devolve token: a conta espera o codigo enviado por e-mail.
         String body = """
-                {"login":"aluno@example.com","password":" senha de teste ","name":"Aluno"}
+                {"login":"aluno@example.com","password":" Senha de teste 1 ","name":"Aluno"}
                 """;
         var registration = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.dados.user.name").value("Aluno"))
-                .andExpect(jsonPath("$.dados.user.password").doesNotExist()).andReturn();
-        assertThat(users.findByLogin("aluno@example.com").getPassword()).isNotEqualTo(" senha de teste ");
-        String registrationToken = token(registration);
+                .andExpect(jsonPath("$.dados.login").value("aluno@example.com"))
+                .andExpect(jsonPath("$.dados.token").doesNotExist()).andReturn();
+        assertThat(users.findByLogin("aluno@example.com").getPassword()).isNotEqualTo(" Senha de teste 1 ");
+        assertThat(users.findByLogin("aluno@example.com").isEmailVerified()).isFalse();
         // O servidor nao cria sessao (STATELESS).
         assertThat(registration.getRequest().getSession(false)).isNull();
+        String code = lastCodeSentTo("aluno@example.com");
 
-        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + registrationToken))
+        // Senha certa, e-mail pendente: 403 com o motivo, sem token.
+        mvc.perform(post("/api/users/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.dados").value("EMAIL_NAO_CONFIRMADO"))
+                .andExpect(jsonPath("$.mensagem").exists());
+
+        // Codigo errado nao entra; o certo confirma e ja devolve o token.
+        mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(codeJson("aluno@example.com", code.equals("000000") ? "111111" : "000000")))
+                .andExpect(status().isBadRequest());
+        var confirmed = mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(codeJson("aluno@example.com", code)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dados.user.name").value("Aluno"))
+                .andExpect(jsonPath("$.dados.user.password").doesNotExist()).andReturn();
+        String confirmedToken = token(confirmed);
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + confirmedToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.dados.login").value("aluno@example.com"));
-        mvc.perform(get("/api/companies").header("Authorization", "Bearer " + registrationToken))
+        mvc.perform(get("/api/companies").header("Authorization", "Bearer " + confirmedToken))
                 .andExpect(status().isOk());
+
+        // O codigo vale uma vez so.
+        mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(codeJson("aluno@example.com", code)))
+                .andExpect(status().isBadRequest());
 
         // Cadastro repetido e senha errada.
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -71,6 +105,60 @@ class UserAuthenticationTest {
                 .andExpect(status().isOk()).andReturn();
         mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token(login)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void failedMailKeepsTheAccountPendingAndDoesNotBreakTheRegistration() throws Exception {
+        doThrow(new MailDeliveryException()).when(mailer).sendCode(eq("sem-envio@example.com"), any(), anyInt());
+
+        // O e-mail sai depois da resposta: o cadastro responde 201 mesmo com o SMTP fora.
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"sem-envio@example.com\",\"password\":\"Senha@123\",\"name\":\"X\"}"))
+                .andExpect(status().isCreated());
+        verify(mailer, timeout(5000)).sendCode(eq("sem-envio@example.com"), any(), anyInt());
+        assertThat(users.findByLogin("sem-envio@example.com").isEmailVerified()).isFalse();
+    }
+
+    @Test
+    void emailIsCaseInsensitiveFromRegistrationToLogin() throws Exception {
+        register("Maiuscula@Example.com", "Maiuscula");
+
+        // Gravado em minusculas; entra digitando de qualquer jeito.
+        assertThat(users.findByLogin("maiuscula@example.com")).isNotNull();
+        mvc.perform(post("/api/users/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\" MAIUSCULA@example.COM \",\"password\":\"Senha@123\"}"))
+                .andExpect(status().isOk());
+        // E nao da para abrir outra conta so trocando maiusculas.
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"MAIUSCULA@EXAMPLE.COM\",\"password\":\"Senha@123\",\"name\":\"X\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyTheOwnerDeletesTheCompanyAndASecondDeleteIs404() throws Exception {
+        String ownerToken = token(register("dono-exclusao@example.com", "Dono"));
+        String otherToken = token(register("intrusa@example.com", "Intrusa"));
+        String companyJson = """
+                {"cnpj":"11444777000161","legalName":"Padaria Exclusao Ltda","tradeName":"Padaria Exclusao",
+                "legalNature":"LTDA","taxRegime":"SIMPLES_NACIONAL","size":"ME","postalCode":"85801-000",
+                "street":"Rua Parana","streetNumber":"10","neighborhood":"Centro","city":"Cascavel",
+                "state":"PR","phone":"(45) 3030-4321","email":"padaria@example.com","active":true}
+                """;
+        var created = mvc.perform(post("/api/companies").header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(companyJson))
+                .andExpect(status().isCreated()).andReturn();
+        Number id = JsonPath.read(created.getResponse().getContentAsString(), "$.dados.id");
+
+        // Outra conta nao exclui, e a empresa continua de pe.
+        mvc.perform(delete("/api/companies/{id}", id).header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/companies/{id}", id).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/companies/{id}", id).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/companies/{id}", id).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
     }
 
     // Toda rota da API, fora cadastro e login, exige token.
@@ -141,10 +229,25 @@ class UserAuthenticationTest {
                 .andExpect(status().isNotFound());
     }
 
+    // Cadastra e confirma o e-mail com o codigo que o mailer recebeu; devolve a resposta com o token.
     private MvcResult register(String login, String name) throws Exception {
-        return mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"%s\",\"password\":\"senha123\",\"name\":\"%s\"}".formatted(login, name)))
-                .andExpect(status().isCreated()).andReturn();
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"%s\",\"password\":\"Senha@123\",\"name\":\"%s\"}".formatted(login, name)))
+                .andExpect(status().isCreated());
+        return mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(codeJson(login, lastCodeSentTo(login))))
+                .andExpect(status().isOk()).andReturn();
+    }
+
+    private String lastCodeSentTo(String login) {
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        // O envio e assincrono (depois do commit): espera ate a chamada chegar.
+        verify(mailer, timeout(5000).atLeastOnce()).sendCode(eq(login.toLowerCase()), code.capture(), anyInt());
+        return code.getValue();
+    }
+
+    private static String codeJson(String login, String code) {
+        return "{\"login\":\"%s\",\"code\":\"%s\"}".formatted(login, code);
     }
 
     private static String token(MvcResult result) throws Exception {

@@ -79,6 +79,11 @@ public class Company {
     @Column(nullable = false)
     private boolean active = true;
 
+    // Tipo de negocio escolhido no cadastro; empresas antigas ficam sem tipo.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_id_business_type")
+    private BusinessType businessType;
+
     @OneToMany(mappedBy = "company", fetch = FetchType.LAZY)
     private List<UserCompany> userCompanies;
 }

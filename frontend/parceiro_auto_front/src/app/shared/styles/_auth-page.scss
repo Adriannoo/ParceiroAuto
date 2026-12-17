@@ -1,5 +1,8 @@
-/* Tela de entrada (login e cadastro): coluna única com a logo, sem cartão. */
-:host {
+/* Telas de entrada (login, cadastro e código): coluna única com a logo, sem cartão.
+   Fica no CSS global (styles.scss), carregado uma vez, em vez de repetido em cada tela. */
+app-login,
+app-register,
+app-verify-email {
   display: block;
 }
 
@@ -72,9 +75,8 @@ input {
   }
 }
 
-.login-btn,
-.register-btn,
-.back-btn {
+.auth-submit,
+.auth-link {
   min-height: 44px;
   border: 0;
   border-radius: var(--radius);
@@ -88,7 +90,8 @@ input {
   }
 }
 
-.login-btn {
+.auth-submit {
+  display: block;
   width: 100%;
   margin-top: var(--space-3);
   background: var(--brand);
@@ -100,9 +103,9 @@ input {
   }
 }
 
-/* Ação secundária: texto sublinhado */
-.register-btn,
-.back-btn {
+/* Ação secundária: texto sublinhado, sempre na linha de baixo */
+.auth-link {
+  display: block;
   margin-top: var(--space-5);
   padding: 0;
   background: none;
@@ -142,4 +145,99 @@ input {
 .help-text {
   font-size: var(--text-sm);
   color: var(--text-2);
+}
+
+/* Entrada: logo, título e formulário sobem em sequência, uma vez. */
+.login-card > *,
+.register-card > * {
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+
+@for $i from 2 through 6 {
+  .login-card > :nth-child(#{$i}),
+  .register-card > :nth-child(#{$i}) {
+    animation-delay: calc(var(--stagger) * #{$i - 1});
+  }
+}
+
+/* Sugestão de domínio: não bloqueia, só oferece o conserto. */
+.email-suggestion {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  animation: rise var(--dur-base) var(--ease-out) both;
+
+  strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.auth-inline {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* Senha viva: a barra enche e cada regra acende quando é cumprida. */
+.password-meter {
+  height: 3px;
+  margin: calc(-1 * var(--space-3)) 0 var(--space-3);
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+}
+
+.password-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    transition: color var(--dur-fast) var(--ease-out);
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border: 1px solid var(--line-input);
+      border-radius: 50%;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+  }
+
+  li.met {
+    color: var(--text);
+
+    &::before {
+      border-color: var(--accent);
+      background: var(--accent);
+      transform: scale(1.15);
+    }
+  }
 }

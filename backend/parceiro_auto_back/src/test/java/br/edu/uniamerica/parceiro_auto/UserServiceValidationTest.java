@@ -18,6 +18,27 @@ import static org.mockito.Mockito.*;
 
 // Isola as validacoes; os testes de hash real continuam em UserServiceTest.
 class UserServiceValidationTest {
+
+    @Test
+    void pendingAccountTakesTheNewPasswordAndNameOrFallsBackToTheLogin() {
+        User pending = new User();
+        pending.setLogin("ana@empresa.com.br");
+        when(encoder.encode("Nova@1234")).thenReturn("hash-novo");
+        when(repository.save(pending)).thenReturn(pending);
+
+        service.replacePendingCredentials(pending, "Nova@1234", "  Ana Paula ");
+        assertThat(pending.getPassword()).isEqualTo("hash-novo");
+        assertThat(pending.getName()).isEqualTo("Ana Paula");
+
+        service.replacePendingCredentials(pending, "Nova@1234", " ");
+        assertThat(pending.getName()).isEqualTo("ana@empresa.com.br");
+    }
+
+    @Test
+    void loginIsAlwaysTrimmedAndLowercase() {
+        assertThat(UserService.normalizeLogin("  Ana@Empresa.COM.br ")).isEqualTo("ana@empresa.com.br");
+    }
+
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final UserService service = new UserService(repository, encoder);

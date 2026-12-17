@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -65,9 +66,35 @@ class PostgresPersistenceTest {
         assertThat(flyway.info().applied())
                 .filteredOn(migration -> migration.getVersion() != null)
                 .extracting(migration -> migration.getVersion().toString())
-                .containsExactly("1", "2", "3", "4", "5");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    void v6SeedsBusinessTypesAndAccentsTheOldDefaultCategories() {
+        // Oito tipos, cada um com categorias de entrada e de saida.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM business_type WHERE active", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM business_type t
+                WHERE NOT EXISTS (SELECT 1 FROM business_type_category c WHERE c.fk_id_business_type = t.id AND c.type = 'ENTRADA')
+                   OR NOT EXISTS (SELECT 1 FROM business_type_category c WHERE c.fk_id_business_type = t.id AND c.type = 'SAIDA')
+                """, Integer.class)).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT c.name FROM business_type_category c JOIN business_type t ON t.id = c.fk_id_business_type
+                WHERE t.code = 'ALIMENTACAO' ORDER BY c.position
+                """, String.class)).startsWith("Vendas no salão", "Delivery").contains("Gás");
+
+        // A empresa demonstrativa da V2 tinha as categorias sem acento: a V6 corrige.
+        List<String> demo = jdbc.queryForList("""
+                SELECT tc.name FROM transaction_category tc JOIN company c ON c.id = tc.fk_id_company
+                WHERE c.cnpj = '11222333000181'
+                """, String.class);
+        assertThat(demo).contains("Serviços", "Peças", "Salários", "Manutenção")
+                .doesNotContain("Servicos", "Pecas", "Salarios", "Manutencao");
+        // Empresas antigas continuam sem tipo.
+        assertThat(jdbc.queryForObject(
+                "SELECT fk_id_business_type FROM company WHERE cnpj = '11222333000181'", Long.class)).isNull();
     }
 
     @Test

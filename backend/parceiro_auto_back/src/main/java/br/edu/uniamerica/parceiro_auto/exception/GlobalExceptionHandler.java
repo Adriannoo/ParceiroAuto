@@ -50,6 +50,13 @@ public class GlobalExceptionHandler {
                 .body(new ApiResponse<>(ex.getMessage(), null));
     }
 
+    // 403 - senha certa, mas o e-mail ainda nao foi confirmado; o front abre a tela do codigo
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiResponse<String>> handleEmailNotVerified(EmailNotVerifiedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiResponse<>(ex.getMessage(), EmailNotVerifiedException.REASON));
+    }
+
     // 409 - conflito de regra de negocio (ex: CNPJ duplicado)
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessRuleException ex) {

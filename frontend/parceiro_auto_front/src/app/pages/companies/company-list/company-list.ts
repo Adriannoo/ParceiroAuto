@@ -149,9 +149,10 @@ export class CompanyList implements OnInit {
         this.load();
         this.toast.show(`Empresa excluída: ${company.tradeName || company.legalName}.`);
       },
-      error: () => {
+      error: (response: { status?: number; error?: { mensagem?: string } }) => {
         this.deleting.set(false);
-        this.toast.show('Não foi possível excluir. Confira se a empresa ainda tem contas ou lançamentos e tente de novo.', 'error');
+        const reason = response.status === 409 ? response.error?.mensagem : undefined;
+        this.toast.show(reason ?? 'Não foi possível excluir a empresa. Tente de novo em instantes.', 'error');
       },
     });
   }
