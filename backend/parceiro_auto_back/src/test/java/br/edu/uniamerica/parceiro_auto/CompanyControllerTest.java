@@ -206,7 +206,7 @@ class CompanyControllerTest {
     void updatesCompanyAfterVerifyingCurrentUserAccess() throws Exception {
         // Arrange
         Company company = company();
-        when(companyAccessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
+        when(companyAccessService.requireOwner(eq(COMPANY_ID))).thenReturn(company);
         when(companyService.updateCompany(eq(company), any(CompanyRequestDTO.class))).thenReturn(company);
 
         // Act & Assert
@@ -216,7 +216,7 @@ class CompanyControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dados.id").value(COMPANY_ID));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
+        verify(companyAccessService).requireOwner(eq(COMPANY_ID));
         verify(companyService).updateCompany(eq(company), any(CompanyRequestDTO.class));
         verifyNoMoreInteractions(companyService, companyAccessService);
     }
@@ -224,7 +224,7 @@ class CompanyControllerTest {
     @Test
     void deletesCompanyOnlyAfterVerifyingCurrentUserAccess() throws Exception {
         // Arrange
-        when(companyAccessService.requireCompany(eq(COMPANY_ID))).thenReturn(company());
+        when(companyAccessService.requireOwner(eq(COMPANY_ID))).thenReturn(company());
 
         // Act & Assert
         mvc.perform(delete("/api/companies/{id}", COMPANY_ID))
@@ -232,7 +232,7 @@ class CompanyControllerTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string("Empresa deletada com sucesso!"));
 
-        verify(companyAccessService).requireCompany(eq(COMPANY_ID));
+        verify(companyAccessService).requireOwner(eq(COMPANY_ID));
         verify(companyService).deleteCompany(COMPANY_ID);
         verifyNoMoreInteractions(companyService, companyAccessService);
     }

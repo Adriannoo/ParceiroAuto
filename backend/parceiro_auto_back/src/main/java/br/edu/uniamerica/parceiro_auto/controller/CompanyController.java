@@ -106,7 +106,7 @@ public class CompanyController {
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar empresa")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> updateCompany(@PathVariable Long id, @Valid @RequestBody CompanyRequestDTO dto) {
-        Company company = companyAccessService.requireCompany(id);
+        Company company = companyAccessService.requireOwner(id);
 
         Company updated = companyService.updateCompany(company, dto);
 
@@ -121,7 +121,7 @@ public class CompanyController {
     @Operation(summary = "Excluir empresa")
     public ResponseEntity<String> deleteCompany(@PathVariable Long id) {
         // O service verifica o ID e o handler converte recurso inexistente em 404.
-        companyAccessService.requireCompany(id);
+        companyAccessService.requireOwner(id);
         companyService.deleteCompany(id);
         return ResponseEntity.status(HttpStatus.OK).body("Empresa deletada com sucesso!");
     }

@@ -1,0 +1,175 @@
+<div class="page-header">
+  <div>
+    <h2 class="mb-1">Sua conta</h2>
+    <small class="text-muted">{{ account()?.login }}</small>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Carregando</span></div>
+  </div>
+} @else if (account(); as acc) {
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (invites().length) {
+    <section class="block" aria-labelledby="invites-title">
+      <h3 id="invites-title">Convites</h3>
+      <ul class="rows">
+        @for (invite of invites(); track invite.id) {
+          <li class="row-item">
+            <div>
+              <strong>{{ invite.companyName }}</strong>
+              <small class="text-muted">
+                {{ roleLabel(invite.role) }}@if (invite.invitedBy) { · convite de {{ invite.invitedBy }} }
+              </small>
+            </div>
+            <span class="row-actions">
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="accept(invite)">Aceitar</button>
+              <button type="button" class="link" [disabled]="busy()" (click)="decline(invite)">Recusar</button>
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section class="block" aria-labelledby="data-title">
+    <h3 id="data-title">Dados</h3>
+
+    <form class="inline-form" (ngSubmit)="saveName()">
+      <div class="field">
+        <label class="pa-label" for="account-name">Nome</label>
+        <input id="account-name" name="name" class="form-control" maxlength="100" autocomplete="name"
+          [ngModel]="name()" (ngModelChange)="name.set($event)" />
+      </div>
+      @if (nameChanged()) {
+        <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">Salvar nome</button>
+      }
+    </form>
+
+    <div class="fact">
+      <span class="pa-label">E-mail de acesso</span>
+      <span>{{ acc.login }}</span>
+      @if (editing() === 'none' || editing() === 'password') {
+        <button type="button" class="link" (click)="edit('email')">Trocar e-mail</button>
+      }
+    </div>
+
+    @if (editing() === 'email') {
+      <form class="stack" (ngSubmit)="requestEmailChange()">
+        <div class="field">
+          <label class="pa-label" for="new-email">E-mail novo</label>
+          <input id="new-email" name="newEmail" type="email" class="form-control" autocomplete="email"
+            [ngModel]="newEmail()" (ngModelChange)="newEmail.set($event)" />
+        </div>
+        <div class="field">
+          <label class="pa-label" for="email-password">Senha atual</label>
+          <input id="email-password" name="currentPassword" type="password" class="form-control" autocomplete="current-password"
+            [ngModel]="currentPassword()" (ngModelChange)="currentPassword.set($event)" />
+        </div>
+        <div class="pa-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="busy() || !newEmail() || !currentPassword()">
+            {{ busy() ? 'Enviando…' : 'Mandar código para o e-mail novo' }}
+          </button>
+          <button type="button" class="link" (click)="edit('none')">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (editing() === 'email-code') {
+      <form class="stack" (ngSubmit)="confirmEmailChange()">
+        <p class="text-muted">Digite o código que chegou em <strong>{{ newEmail() }}</strong>. Ele vale por 10 minutos.</p>
+        <div class="field">
+          <label class="pa-label" for="email-code">Código</label>
+          <input id="email-code" name="code" class="form-control code" inputmode="numeric" autocomplete="one-time-code"
+            maxlength="6" placeholder="000000" [ngModel]="emailCode()" (ngModelChange)="onEmailCode($event)" [disabled]="busy()" />
+        </div>
+        <div class="pa-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="busy() || emailCode().length !== 6">Confirmar e-mail novo</button>
+          <button type="button" class="link" (click)="edit('none')">Cancelar</button>
+        </div>
+      </form>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="security-title">
+    <h3 id="security-title">Segurança</h3>
+
+    <div class="fact">
+      <span class="pa-label">Senha</span>
+      <span>{{ acc.passwordChangedAt ? 'Trocada em ' + (acc.passwordChangedAt | date: 'dd/MM/yyyy') : 'A mesma do cadastro' }}</span>
+      @if (editing() !== 'password') {
+        <button type="button" class="link" (click)="edit('password')">Trocar senha</button>
+      }
+    </div>
+
+    @if (editing() === 'password') {
+      <form class="stack" (ngSubmit)="changePassword()">
+        <div class="field">
+          <label class="pa-label" for="current-password">Senha atual</label>
+          <input id="current-password" name="currentPassword" type="password" class="form-control" autocomplete="current-password"
+            [ngModel]="currentPassword()" (ngModelChange)="currentPassword.set($event)" />
+        </div>
+        <div class="field">
+          <label class="pa-label" for="new-password">Senha nova</label>
+          <input id="new-password" name="newPassword" type="password" class="form-control" autocomplete="new-password"
+            [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)" />
+        </div>
+        <ul class="rules" aria-label="Regras da senha">
+          @for (rule of rules; track rule.key) {
+            <li [class.met]="ruleMet(rule.test)">
+              {{ rule.label }}<span class="visually-hidden">{{ ruleMet(rule.test) ? ': ok' : ': falta' }}</span>
+            </li>
+          }
+        </ul>
+        <p class="text-muted">Ao salvar, os outros aparelhos são desconectados e você recebe um aviso por e-mail.</p>
+        <div class="pa-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="busy() || !passwordReady()">
+            {{ busy() ? 'Salvando…' : 'Salvar senha nova' }}
+          </button>
+          <button type="button" class="link" (click)="edit('none')">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    <div class="fact">
+      <span class="pa-label">Aparelhos</span>
+      <span>
+        @if (acc.lastLoginAt) { Último acesso em {{ acc.lastLoginAt | date: "dd/MM/yyyy 'às' HH:mm" }} } @else { Conectado neste aparelho }
+      </span>
+      <button type="button" class="link" [disabled]="busy()" (click)="logoutEverywhere()">Sair de todos os outros</button>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="close-title">
+    <h3 id="close-title">Encerrar conta</h3>
+    <p class="text-muted measure">
+      Apaga o seu acesso. Nas empresas em que você participa como convidado, você só deixa de participar.
+      Se for o único dono de alguma empresa, passe a posse para outra pessoa antes.
+    </p>
+    <button type="button" class="btn btn-outline-danger" (click)="openDelete()">Excluir minha conta</button>
+  </section>
+}
+
+@if (deleteOpen()) {
+  <app-dialog title="Excluir minha conta" [busy]="busy()" (closed)="deleteOpen.set(false)">
+    <form (ngSubmit)="confirmDelete()">
+      <p>Essa ação não pode ser desfeita. Confirme com a sua senha.</p>
+      @if (deleteError()) {
+        <p class="form-error" role="alert">{{ deleteError() }}</p>
+      }
+      <label class="pa-label" for="delete-password">Senha atual</label>
+      <input id="delete-password" name="deletePassword" type="password" class="form-control" autocomplete="current-password"
+        [ngModel]="deletePassword()" (ngModelChange)="deletePassword.set($event)" />
+      <div class="pa-dialog-actions">
+        <button type="button" class="link" [disabled]="busy()" (click)="deleteOpen.set(false)">Cancelar</button>
+        <button type="submit" class="btn btn-danger" [disabled]="busy() || !deletePassword()">
+          {{ busy() ? 'Excluindo…' : 'Excluir conta' }}
+        </button>
+      </div>
+    </form>
+  </app-dialog>
+}

@@ -1,243 +1,300 @@
-/* Telas de entrada (login, cadastro e código): coluna única com a logo, sem cartão.
-   Fica no CSS global (styles.scss), carregado uma vez, em vez de repetido em cada tela. */
+/* Telas de entrada (login, cadastro, códigos e senha nova): coluna única com a logo, sem cartão.
+   Fica no CSS global (styles.scss), carregado uma vez, mas só vale dentro destas telas. */
 app-login,
 app-register,
-app-verify-email {
+app-verify-email,
+app-password-reset,
+app-login-code {
   display: block;
 }
 
-/* Entrada: coluna única, sem cartão; a logo e o título fazem a hierarquia */
-.login-page,
-.register-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-8) var(--space-5);
-  background: var(--bg);
-  color: var(--text);
-}
-
-.login-card,
-.register-card {
-  width: min(100%, 400px);
-}
-
-.logo {
-  margin-bottom: var(--space-9);
-}
-
-h1 {
-  font-size: var(--text-2xl);
-  margin-bottom: var(--space-3);
-}
-
-.subtitle {
-  margin: 0 0 var(--space-7);
-  color: var(--text-2);
-}
-
-.form {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.field-group {
-  display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-5);
-}
-
-label {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-2);
-}
-
-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line-input);
-  border-radius: 0;
-  color: var(--text);
-  transition: border-color var(--dur-fast) var(--ease-out);
-
-  &:focus {
-    outline: none;
-    border-bottom-color: var(--accent);
-  }
-
-  &::placeholder {
-    color: var(--text-3);
-  }
-}
-
-.auth-submit,
-.auth-link {
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--radius);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-out);
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-}
-
-.auth-submit {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-3);
-  background: var(--brand);
-  color: var(--on-brand);
-  font-weight: 600;
-
-  &:hover:not(:disabled) {
-    opacity: 0.88;
-  }
-}
-
-/* Ação secundária: texto sublinhado, sempre na linha de baixo */
-.auth-link {
-  display: block;
-  margin-top: var(--space-5);
-  padding: 0;
-  background: none;
-  color: var(--text);
-  text-decoration: underline;
-  text-decoration-color: var(--text-3);
-  text-underline-offset: 4px;
-
-  &:hover:not(:disabled) {
-    text-decoration-color: var(--accent);
-  }
-}
-
-.error-banner,
-.error-message {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  color: var(--neg);
-
-  p {
-    margin: 0;
-  }
-}
-
-.close-button {
-  min-width: 44px;
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: var(--text-2);
-  cursor: pointer;
-}
-
-.help-text {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-
-/* Entrada: logo, título e formulário sobem em sequência, uma vez. */
-.login-card > *,
-.register-card > * {
-  animation: rise var(--dur-enter) var(--ease-out) both;
-}
-
-@for $i from 2 through 6 {
-  .login-card > :nth-child(#{$i}),
-  .register-card > :nth-child(#{$i}) {
-    animation-delay: calc(var(--stagger) * #{$i - 1});
-  }
-}
-
-/* Sugestão de domínio: não bloqueia, só oferece o conserto. */
-.email-suggestion {
-  margin: calc(-1 * var(--space-3)) 0 var(--space-5);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  animation: rise var(--dur-base) var(--ease-out) both;
-
-  strong {
+:is(app-login, app-register, app-verify-email, app-password-reset, app-login-code) {
+  /* Entrada: coluna única, sem cartão; a logo e o título fazem a hierarquia */
+  .login-page,
+  .register-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: var(--space-8) var(--space-5);
+    background: var(--bg);
     color: var(--text);
-    font-weight: 600;
   }
-}
 
-.auth-inline {
-  margin-left: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
+  .login-card,
+  .register-card {
+    width: min(100%, 400px);
+  }
 
-/* Senha viva: a barra enche e cada regra acende quando é cumprida. */
-.password-meter {
-  height: 3px;
-  margin: calc(-1 * var(--space-3)) 0 var(--space-3);
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--line);
+  .logo {
+    margin-bottom: var(--space-9);
+  }
 
-  i {
+  h1 {
+    font-size: var(--text-2xl);
+    margin-bottom: var(--space-3);
+  }
+
+  .subtitle {
+    margin: 0 0 var(--space-7);
+    color: var(--text-2);
+  }
+
+  .form {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .field-group {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-5);
+  }
+
+  label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+  }
+
+  input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line-input);
+    border-radius: 0;
+    color: var(--text);
+    transition: border-color var(--dur-fast) var(--ease-out);
+
+    &:focus {
+      outline: none;
+      border-bottom-color: var(--accent);
+    }
+
+    &::placeholder {
+      color: var(--text-3);
+    }
+  }
+
+  .auth-submit,
+  .auth-link {
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition: opacity var(--dur-fast) var(--ease-out);
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  .auth-submit {
     display: block;
-    height: 100%;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-}
+    width: 100%;
+    margin-top: var(--space-3);
+    background: var(--brand);
+    color: var(--on-brand);
+    font-weight: 600;
 
-.password-rules {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-4);
-  margin: 0 0 var(--space-5);
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-  color: var(--text-3);
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    transition: color var(--dur-fast) var(--ease-out);
-
-    &::before {
-      content: '';
-      flex: none;
-      width: 8px;
-      height: 8px;
-      border: 1px solid var(--line-input);
-      border-radius: 50%;
-      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    &:hover:not(:disabled) {
+      opacity: 0.88;
     }
   }
 
-  li.met {
+  /* Ação secundária: texto sublinhado, sempre na linha de baixo */
+  .auth-link {
+    display: block;
+    margin-top: var(--space-5);
+    padding: 0;
+    background: none;
     color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--text-3);
+    text-underline-offset: 4px;
 
-    &::before {
-      border-color: var(--accent);
-      background: var(--accent);
-      transform: scale(1.15);
+    &:hover:not(:disabled) {
+      text-decoration-color: var(--accent);
     }
+  }
+
+  .error-banner,
+  .error-message {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+    color: var(--neg);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .close-button {
+    min-width: 44px;
+    min-height: 44px;
+    background: none;
+    border: 0;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .help-text {
+    font-size: var(--text-sm);
+    color: var(--text-2);
+  }
+
+  /* Entrada: logo, título e formulário sobem em sequência, uma vez. */
+  .login-card > *,
+  .register-card > * {
+    animation: rise var(--dur-enter) var(--ease-out) both;
+  }
+
+  @for $i from 2 through 6 {
+    .login-card > :nth-child(#{$i}),
+    .register-card > :nth-child(#{$i}) {
+      animation-delay: calc(var(--stagger) * #{$i - 1});
+    }
+  }
+
+  /* Sugestão de domínio: não bloqueia, só oferece o conserto. */
+  .email-suggestion {
+    margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+    font-size: var(--text-sm);
+    color: var(--text-2);
+    animation: rise var(--dur-base) var(--ease-out) both;
+
+    strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+  }
+
+  .auth-inline {
+    margin-left: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
+  /* Senha viva: a barra enche e cada regra acende quando é cumprida. */
+  .password-meter {
+    height: 3px;
+    margin: calc(-1 * var(--space-3)) 0 var(--space-3);
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--line);
+
+    i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--dur-base) var(--ease-out);
+    }
+  }
+
+  .password-rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-4);
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    color: var(--text-3);
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      transition: color var(--dur-fast) var(--ease-out);
+
+      &::before {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border: 1px solid var(--line-input);
+        border-radius: 50%;
+        transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+      }
+    }
+
+    li.met {
+      color: var(--text);
+
+      &::before {
+        border-color: var(--accent);
+        background: var(--accent);
+        transform: scale(1.15);
+      }
+    }
+  }
+
+  /* Telas com codigo de 6 numeros (confirmar e-mail, senha nova, entrar com codigo). */
+
+  .code-input {
+    font-size: var(--text-2xl);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.4em;
+  }
+
+  .code-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+  }
+
+  .wait {
+    color: var(--text-3);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .code-notice {
+    margin: 0 0 var(--space-5);
+    color: var(--text-2);
+  }
+
+  .code-actions .auth-inline {
+    margin-left: 0;
+    min-height: 44px;
+  }
+
+  /* "Esqueci a senha" ao lado do rotulo da senha: a ajuda fica onde a duvida aparece. */
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+
+    .auth-inline {
+      margin-left: 0;
+      font-size: var(--text-sm);
+      color: var(--text-2);
+    }
+  }
+
+  .alt-entry {
+    margin-top: var(--space-4);
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--text-2);
   }
 }

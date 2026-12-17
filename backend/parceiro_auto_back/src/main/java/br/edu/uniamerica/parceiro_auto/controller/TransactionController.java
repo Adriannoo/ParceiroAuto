@@ -84,7 +84,7 @@ public class TransactionController {
     @Operation(summary = "Criar movimentação")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Criado com sucesso", useReturnTypeSchema = true)
     public ResponseEntity<ApiResponse<TransactionResponseDTO>> create(@Validated(TransactionRequestDTO.Create.class) @RequestBody TransactionRequestDTO dto) {
-        companyAccessService.requireAccess(dto.companyId());
+        companyAccessService.requireEditorAccess(dto.companyId());
         // O service salva movimentacao, saldo e recorrencia como uma unica operacao.
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ApiResponse<>("Transacao criada com sucesso!", transactionApplicationService.create(dto)));
@@ -141,7 +141,7 @@ public class TransactionController {
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar movimentação")
     public ResponseEntity<ApiResponse<TransactionResponseDTO>> update(@PathVariable Long id, @Valid @RequestBody TransactionRequestDTO dto) {
-        companyAccessService.requireAccess(transactionService.findById(id).getCompany());
+        companyAccessService.requireEditor(transactionService.findById(id).getCompany());
         // Uma falha na recorrencia tambem desfaz a atualizacao da movimentacao e do saldo.
         return ResponseEntity.ok(new ApiResponse<>("Transacao atualizada com sucesso!", transactionApplicationService.update(id, dto)));
     }
@@ -153,7 +153,7 @@ public class TransactionController {
     @Operation(summary = "Excluir movimentação")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Excluído com sucesso, sem corpo de resposta", content = @io.swagger.v3.oas.annotations.media.Content)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        companyAccessService.requireAccess(transactionService.findById(id).getCompany());
+        companyAccessService.requireEditor(transactionService.findById(id).getCompany());
         // O service remove a regra, reverte o saldo e exclui a movimentacao juntos.
         transactionApplicationService.delete(id);
         return ResponseEntity.noContent().build();

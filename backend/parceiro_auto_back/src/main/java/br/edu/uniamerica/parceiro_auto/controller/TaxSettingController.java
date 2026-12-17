@@ -46,7 +46,7 @@ public class TaxSettingController {
             @PathVariable Long companyId,
             @Valid @RequestBody TaxSettingRequestDTO dto
     ) {
-        Company company = companyAccessService.requireCompany(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
         return ResponseEntity.ok(new ApiResponse<>("Configuracao do DAS salva!", service.save(company, dto)));
     }
 
@@ -57,7 +57,7 @@ public class TaxSettingController {
             @PathVariable Long companyId,
             @RequestParam YearMonth competence
     ) {
-        Company company = companyAccessService.requireCompany(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
         return ResponseEntity.ok(new ApiResponse<>("DAS marcado como pago!", service.markPaid(company, competence)));
     }
 }

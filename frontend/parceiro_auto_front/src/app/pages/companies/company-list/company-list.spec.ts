@@ -5,12 +5,14 @@ import { vi } from 'vitest';
 import { Company } from '../company.model';
 import { CompanyService } from '../company.service';
 import { CompanyList } from './company-list';
+import { MembersService } from '../members.service';
 
 import { ToastService } from '../../../shared/toast/toast.service';
 
 describe('Exclusao de empresas', () => {
   const company = { id: 1, legalName: 'Empresa teste', tradeName: 'Teste', cnpj: '11222333000181' } as Company;
   let deletion: Subject<void>;
+  let roles = of(new Map<number, string>());
   let service: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
@@ -19,7 +21,8 @@ describe('Exclusao de empresas', () => {
     service = { list: vi.fn(() => of([company])), delete: vi.fn(() => deletion) };
     await TestBed.configureTestingModule({
       imports: [CompanyList],
-      providers: [provideRouter([]), { provide: CompanyService, useValue: service }],
+      providers: [provideRouter([]), { provide: CompanyService, useValue: service },
+        { provide: MembersService, useValue: { myRoles: () => roles } }],
     }).compileComponents();
   });
 
@@ -70,5 +73,17 @@ describe('Exclusao de empresas', () => {
     component.confirmDeletion();
     expect(service.delete).toHaveBeenCalledTimes(2);
     deletion.complete();
+  });
+
+  it('quem não é dono vê o papel no lugar de Editar e Excluir', () => {
+    roles = of(new Map([[1, 'VIEWER']]));
+    const fixture = TestBed.createComponent(CompanyList);
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
+
+    expect(row.textContent).toContain('Pessoas');
+    expect(row.textContent).toContain('Só vê');
+    expect(row.textContent).not.toContain('Excluir');
+    roles = of(new Map());
   });
 });

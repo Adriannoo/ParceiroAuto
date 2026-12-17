@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { CurrentCompanyService } from '../../../services/current-company.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { CompanyService } from '../company.service';
+import { CompanyRole, MembersService, roleLabel } from '../members.service';
 import {
   Company,
   TAX_REGIMES,
@@ -26,6 +27,10 @@ export class CompanyList implements OnInit {
   private companyService = inject(CompanyService);
   private currentCompanyService = inject(CurrentCompanyService);
   private toast = inject(ToastService);
+  private membersService = inject(MembersService);
+
+  /** Papel de quem está logado em cada empresa: editar e excluir só aparecem para o dono. */
+  roles = signal<Map<number, CompanyRole>>(new Map());
 
   taxRegimes = TAX_REGIMES;
 
@@ -71,6 +76,17 @@ export class CompanyList implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.membersService.myRoles().subscribe({ next: (roles) => this.roles.set(roles), error: () => undefined });
+  }
+
+  /** Sem a resposta dos papéis, mostra as ações: o servidor recusa o que não for permitido. */
+  isOwner(company: Company): boolean {
+    const role = this.roles().get(company.id);
+    return role === undefined || role === 'OWNER';
+  }
+
+  roleLabel(company: Company): string {
+    return roleLabel(this.roles().get(company.id) ?? '');
   }
 
   load(): void {

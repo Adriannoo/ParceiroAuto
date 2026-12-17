@@ -104,9 +104,7 @@ class EmailVerificationConcurrencyTest {
     }
 
     private String codeSentTo(String login) {
-        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(mailer, timeout(5000)).sendCode(eq(login), code.capture(), anyInt());
-        return code.getValue();
+        return MailCodes.lastCode(mailer, login);
     }
 
     private int attemptsOf(String login) {

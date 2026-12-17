@@ -109,13 +109,13 @@ class UserAuthenticationTest {
 
     @Test
     void failedMailKeepsTheAccountPendingAndDoesNotBreakTheRegistration() throws Exception {
-        doThrow(new MailDeliveryException()).when(mailer).sendCode(eq("sem-envio@example.com"), any(), anyInt());
+        doThrow(new MailDeliveryException()).when(mailer).send(eq("sem-envio@example.com"), any(), any());
 
         // O e-mail sai depois da resposta: o cadastro responde 201 mesmo com o SMTP fora.
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"sem-envio@example.com\",\"password\":\"Senha@123\",\"name\":\"X\"}"))
                 .andExpect(status().isCreated());
-        verify(mailer, timeout(5000)).sendCode(eq("sem-envio@example.com"), any(), anyInt());
+        verify(mailer, timeout(5000)).send(eq("sem-envio@example.com"), any(), any());
         assertThat(users.findByLogin("sem-envio@example.com").isEmailVerified()).isFalse();
     }
 
@@ -240,10 +240,7 @@ class UserAuthenticationTest {
     }
 
     private String lastCodeSentTo(String login) {
-        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        // O envio e assincrono (depois do commit): espera ate a chamada chegar.
-        verify(mailer, timeout(5000).atLeastOnce()).sendCode(eq(login.toLowerCase()), code.capture(), anyInt());
-        return code.getValue();
+        return MailCodes.lastCode(mailer, login);
     }
 
     private static String codeJson(String login, String code) {

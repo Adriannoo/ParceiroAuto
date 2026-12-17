@@ -5,6 +5,7 @@ import br.edu.uniamerica.parceiro_auto.repository.*;
 import br.edu.uniamerica.parceiro_auto.service.TransactionService;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,9 +67,43 @@ class PostgresPersistenceTest {
         assertThat(flyway.info().applied())
                 .filteredOn(migration -> migration.getVersion() != null)
                 .extracting(migration -> migration.getVersion().toString())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    void v9AccountsInvitesAndCodePurposesFollowTheDatabaseRules() {
+        long user = jdbc.queryForObject("INSERT INTO app_user (login, password, name, email_verified) "
+                + "VALUES ('v9-teste@example.com', 'x', 'V9', true) RETURNING id", Long.class);
+        long company = jdbc.queryForObject("SELECT id FROM company WHERE cnpj = '11222333000181'", Long.class);
+        try {
+            // Conta nova comeca na versao de sessao 0.
+            assertThat(jdbc.queryForObject("SELECT session_version FROM app_user WHERE id = ?", Integer.class, user)).isZero();
+            // Finalidade do codigo fora da lista e recusada pelo banco.
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO email_verification "
+                    + "(fk_id_user, code_hash, expires_at, sent_at, attempts, purpose) "
+                    + "VALUES (?, 'h', now(), now(), 0, 'QUALQUER')", user))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            // Convite: um por e-mail em cada empresa, papel so entre os oferecidos.
+            jdbc.update("INSERT INTO company_invite (fk_id_company, email, role, fk_id_invited_by) "
+                    + "VALUES (?, 'convite-v9@example.com', 'VIEWER', ?)", company, user);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO company_invite (fk_id_company, email, role) "
+                    + "VALUES (?, 'convite-v9@example.com', 'OWNER')", company))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO company_invite (fk_id_company, email, role) "
+                    + "VALUES (?, 'outro-v9@example.com', 'ADMIN')", company))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            // Excluir a conta mantem o convite, sem quem convidou, e tira o vinculo com a empresa.
+            jdbc.update("INSERT INTO user_company (fk_id_company, fk_id_user, role) VALUES (?, ?, 'MANAGER')", company, user);
+            jdbc.update("DELETE FROM app_user WHERE id = ?", user);
+            assertThat(jdbc.queryForObject("SELECT fk_id_invited_by FROM company_invite "
+                    + "WHERE email = 'convite-v9@example.com'", Long.class)).isNull();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM user_company WHERE fk_id_user = ?", Integer.class, user)).isZero();
+        } finally {
+            jdbc.update("DELETE FROM company_invite WHERE email LIKE '%-v9@example.com'");
+            jdbc.update("DELETE FROM app_user WHERE login = 'v9-teste@example.com'");
+        }
     }
 
     @Test

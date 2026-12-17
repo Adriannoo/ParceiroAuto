@@ -205,6 +205,10 @@
   gap: var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
+
+  > span {
+    margin-right: auto;
+  }
 }
 
 .content {
