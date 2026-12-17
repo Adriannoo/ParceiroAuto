@@ -1,9 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CompanyService } from '../company.service';
 import { CurrentCompanyService } from '../../../services/current-company.service';
-import { LEGAL_NATURES, COMPANY_SIZES, TAX_REGIMES, STATES, LegalNature, TaxRegime, CompanySize } from '../company.model';
+import { LEGAL_NATURES, COMPANY_SIZES, TAX_REGIMES, STATES, LegalNature, TaxRegime, CompanySize, BusinessType } from '../company.model';
 import {
   cnpjValidator,
   formatPostalCode,
@@ -55,7 +56,16 @@ export class CompanyForm implements OnInit {
     email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
 
     active: [true],
+
+    businessType: ['GERAL'],
   });
+
+  /** Tipos de negócio do banco; a escolha define as categorias que a empresa ganha. */
+  businessTypes = signal<BusinessType[]>([]);
+  private chosenType = toSignal(this.form.controls.businessType.valueChanges, { initialValue: 'GERAL' });
+  selectedType = computed(() => this.businessTypes().find((type) => type.code === this.chosenType()) ?? null);
+  selectedIncome = computed(() => this.selectedType()?.categories.filter((c) => c.type === 'ENTRADA') ?? []);
+  selectedExpenses = computed(() => this.selectedType()?.categories.filter((c) => c.type === 'SAIDA') ?? []);
 
   get editing(): boolean {
     return this.companyId() !== null;
@@ -74,6 +84,11 @@ export class CompanyForm implements OnInit {
       this.load(Number(id));
       return;
     }
+
+    this.companyService.businessTypes().subscribe({
+      next: (types) => this.businessTypes.set(types),
+      error: () => this.businessTypes.set([]),
+    });
 
     // Vindo do "Primeiro passo": o CNPJ já chega digitado e a busca na Receita roda sozinha.
     const cnpj = this.route.snapshot.queryParamMap.get('cnpj');

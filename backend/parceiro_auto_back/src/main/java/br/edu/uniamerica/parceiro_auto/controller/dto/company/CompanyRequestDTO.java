@@ -70,6 +70,10 @@ public record CompanyRequestDTO(
         String email,
 
         // Opcional: o service assume true quando vier nulo
-        Boolean active
+        Boolean active,
+
+        // Opcional, so no cadastro: codigo do tipo de negocio (ex.: COMERCIO). Sem ele, "Geral".
+        @Size(max = 30, message = "O tipo de negócio é inválido.")
+        String businessType
 ) {
 }

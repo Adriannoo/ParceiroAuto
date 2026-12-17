@@ -34,6 +34,7 @@ public class CompanyService {
     private final TransactionCategoryService transactionCategoryService;
     private final CompanyAccessService companyAccessService;
     private final CompanyRemoval companyRemoval;
+    private final BusinessTypeService businessTypeService;
 
     public Company createCompany(CompanyRequestDTO dto, Long ownerUserId) {
 
@@ -49,6 +50,8 @@ public class CompanyService {
 
         Company company = new Company();
         applyCompanyData(company, dto, normalizedCnpj);
+        // O tipo so vale no cadastro: e ele que escolhe as categorias iniciais.
+        company.setBusinessType(businessTypeService.resolve(dto.businessType()));
 
         Company saved = companyRepository.save(company);
         companyAccessService.linkOwner(saved, ownerUserId);

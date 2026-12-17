@@ -2,6 +2,9 @@ package br.edu.uniamerica.parceiro_auto;
 
 import br.edu.uniamerica.parceiro_auto.controller.dto.company.CompanyRequestDTO;
 import br.edu.uniamerica.parceiro_auto.entity.BankAccount;
+import br.edu.uniamerica.parceiro_auto.entity.BusinessType;
+import br.edu.uniamerica.parceiro_auto.entity.BusinessTypeCategory;
+import br.edu.uniamerica.parceiro_auto.entity.enums.TransactionType;
 import br.edu.uniamerica.parceiro_auto.entity.Company;
 import br.edu.uniamerica.parceiro_auto.entity.User;
 import br.edu.uniamerica.parceiro_auto.entity.enums.CompanySize;
@@ -9,10 +12,12 @@ import br.edu.uniamerica.parceiro_auto.entity.enums.LegalNature;
 import br.edu.uniamerica.parceiro_auto.entity.enums.TaxRegime;
 import br.edu.uniamerica.parceiro_auto.exception.BusinessRuleException;
 import br.edu.uniamerica.parceiro_auto.repository.BankAccountRepository;
+import br.edu.uniamerica.parceiro_auto.repository.BusinessTypeRepository;
 import br.edu.uniamerica.parceiro_auto.repository.CompanyRepository;
 import br.edu.uniamerica.parceiro_auto.repository.TransactionCategoryRepository;
 import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
 import br.edu.uniamerica.parceiro_auto.service.CompanyService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +45,27 @@ class CompanyDeletionIntegrationTest {
     @Autowired TransactionCategoryRepository categories;
     @Autowired BankAccountRepository accounts;
     @Autowired UserRepository users;
+    @Autowired BusinessTypeRepository businessTypes;
+
+    // Sem Flyway nos testes: o tipo "Geral" que a migration V6 traz e criado aqui.
+    @BeforeEach
+    void generalBusinessType() {
+        if (businessTypes.findByCodeAndActiveTrue("GERAL").isPresent()) {
+            return;
+        }
+        BusinessType general = new BusinessType();
+        general.setCode("GERAL");
+        general.setName("Geral");
+        general.setDescription("Para qualquer negócio.");
+        general.setPosition(1);
+        BusinessTypeCategory sales = new BusinessTypeCategory();
+        sales.setBusinessType(general);
+        sales.setName("Vendas");
+        sales.setType(TransactionType.ENTRADA);
+        sales.setPosition(1);
+        general.getCategories().add(sales);
+        businessTypes.saveAndFlush(general);
+    }
 
     @Test
     void deletesFreshCompanyWithDefaultCategoriesAndOwnerLink() {
@@ -84,6 +110,6 @@ class CompanyDeletionIntegrationTest {
         return new CompanyRequestDTO(cnpj, "Empresa Teste Ltda", "Empresa Teste", null,
                 LegalNature.LTDA, TaxRegime.SIMPLES_NACIONAL, CompanySize.ME, "85801-000",
                 "Avenida Brasil", "123", null, "Centro", "Cascavel", "PR",
-                "(45) 3030-1234", "contato@example.com", true);
+                "(45) 3030-1234", "contato@example.com", true, null);
     }
 }
