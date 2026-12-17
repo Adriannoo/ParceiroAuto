@@ -2,6 +2,8 @@ import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@a
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Logo } from '../../shared/logo/logo';
+import { EmailStep } from '../../shared/code-flow/email-step';
+import { ResendActions } from '../../shared/code-flow/resend-actions';
 import { AuthService } from '../../services/auth.service';
 import { ResendTimer } from '../../shared/resend-timer';
 import { EMAIL_PATTERN } from '../register/registration-rules';
@@ -9,7 +11,7 @@ import { EMAIL_PATTERN } from '../register/registration-rules';
 /** Entrar sem senha: um código de 6 números chega no e-mail e, digitado, já entra. */
 @Component({
   selector: 'app-login-code',
-  imports: [FormsModule, RouterLink, Logo],
+  imports: [FormsModule, RouterLink, Logo, EmailStep, ResendActions],
   templateUrl: './login-code.component.html',
 })
 export class LoginCodeComponent {

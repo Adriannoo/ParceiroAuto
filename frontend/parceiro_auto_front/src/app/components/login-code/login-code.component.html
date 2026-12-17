@@ -19,16 +19,7 @@
     }
 
     @if (!codeSent()) {
-      <form (ngSubmit)="sendCode()">
-        <div class="field-group">
-          <label for="email">E-mail</label>
-          <input id="email" name="email" type="email" autocomplete="email" placeholder="nome@empresa.com"
-            [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="loading()" />
-        </div>
-        <button type="submit" class="auth-submit" [disabled]="loading()">
-          {{ loading() ? 'Enviando…' : 'Mandar código' }}
-        </button>
-      </form>
+      <app-email-step [(email)]="email" [loading]="loading()" (submitted)="sendCode()" />
     } @else {
       <form (ngSubmit)="confirm()">
         <div class="field-group">
@@ -42,15 +33,8 @@
         </button>
       </form>
 
-      <div class="code-actions">
-        @if (canResend()) {
-          <button type="button" class="auth-inline" (click)="sendCode()">Reenviar código</button>
-        } @else {
-          <span class="wait">Reenviar em {{ countdown() }}</span>
-        }
-        <button type="button" class="auth-inline" (click)="useAnotherEmail()">Usar outro e-mail</button>
-      </div>
-      <p class="help-text">Não chegou? Confira a caixa de spam ou de promoções.</p>
+      <app-resend-actions [canResend]="canResend()" [countdown]="countdown()"
+        (resend)="sendCode()" (changeEmail)="useAnotherEmail()" />
     }
 
     <p class="alt-entry"><a routerLink="/login" class="auth-inline">Entrar com a senha</a></p>

@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
+import { runBusy } from '../../shared/busy-request';
 import { Account, AccountService, ReceivedInvite } from '../../services/account.service';
 import { CompanyService } from '../companies/company.service';
 import { roleLabel } from '../companies/members.service';
@@ -174,18 +175,6 @@ export class AccountPage implements OnInit {
   }
 
   private run<T>(request: Observable<T>, done: (value: T) => void, failed?: () => void): void {
-    this.error.set(null);
-    this.busy.set(true);
-    request.subscribe({
-      next: value => {
-        this.busy.set(false);
-        done(value);
-      },
-      error: (err: Error) => {
-        this.busy.set(false);
-        this.error.set(err.message);
-        failed?.();
-      },
-    });
+    runBusy(this, request, done, failed);
   }
 }
