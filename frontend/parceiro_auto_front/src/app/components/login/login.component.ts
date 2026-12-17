@@ -3,7 +3,7 @@ import { Logo } from '../../shared/logo/logo';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, EmailNotConfirmedError } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -46,6 +46,11 @@ export class LoginComponent {
       },
       error: (err) => {
         this.loading.set(false);
+        if (err instanceof EmailNotConfirmedError) {
+          // Senha certa, e-mail pendente: o servidor já reenviou o código.
+          this.router.navigate(['/verify-email'], { queryParams: { email: err.email } });
+          return;
+        }
         this.error.set(err.message);
       },
     });

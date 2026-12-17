@@ -1,0 +1,32 @@
+@use '../../shared/styles/auth-page';
+
+/* Código grande e espaçado: cada número é lido sem esforço. */
+.code-input {
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4em;
+}
+
+.code-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.wait {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.code-notice {
+  margin: 0 0 var(--space-5);
+  color: var(--text-2);
+}
+
+.code-actions .auth-inline {
+  margin-left: 0;
+  min-height: 44px;
+}

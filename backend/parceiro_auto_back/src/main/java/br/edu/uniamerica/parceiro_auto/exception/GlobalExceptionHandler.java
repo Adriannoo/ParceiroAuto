@@ -1,5 +1,6 @@
 package br.edu.uniamerica.parceiro_auto.exception;
 
+import br.edu.uniamerica.parceiro_auto.service.mail.MailDeliveryException;
 import br.edu.uniamerica.parceiro_auto.controller.dto.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,6 +48,20 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleForbidden(ForbiddenException ex) {
         log.warn("Acesso negado: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiResponse<>(ex.getMessage(), null));
+    }
+
+    // 403 - senha certa, mas o e-mail ainda nao foi confirmado; o front abre a tela do codigo
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiResponse<String>> handleEmailNotVerified(EmailNotVerifiedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiResponse<>(ex.getMessage(), EmailNotVerifiedException.REASON));
+    }
+
+    // 503 - o servidor de e-mail nao aceitou o envio do codigo
+    @ExceptionHandler(MailDeliveryException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMailDelivery(MailDeliveryException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new ApiResponse<>(ex.getMessage(), null));
     }
 

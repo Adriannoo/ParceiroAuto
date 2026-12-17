@@ -37,8 +37,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Preflight do CORS (o navegador manda sem token).
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // Cadastro e login: e aqui que o usuario recebe o token.
-                        .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login").permitAll()
+                        // Cadastro, confirmacao do e-mail e login: e aqui que o usuario recebe o token.
+                        .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login",
+                                "/api/users/verify-email", "/api/users/verify-email/resend").permitAll()
                         // Documentacao da API e a pagina de erro padrao do Spring.
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         // Todo o resto exige token valido.

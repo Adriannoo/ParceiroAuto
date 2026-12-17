@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../environments/environment';
@@ -58,5 +58,17 @@ describe('Cadastro', () => {
 
     const request = TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/users`);
     expect(request.request.body).toEqual(expect.objectContaining({ login: 'ana@empresa.com.br', password: 'Senha@123' }));
+  });
+
+  it('depois do cadastro abre a tela do código, sem entrar ainda', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.form.setValue({ name: 'Ana Souza', email: 'ana@empresa.com.br', password: 'Senha@123', confirmPassword: 'Senha@123' });
+    component.submit();
+
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/users`)
+      .flush({ mensagem: 'ok', dados: { login: 'ana@empresa.com.br', codeValidMinutes: 10 } });
+
+    expect(navigate).toHaveBeenCalledWith(['/verify-email'], { queryParams: { email: 'ana@empresa.com.br' } });
+    expect(localStorage.getItem('parceiro-auto:token')).toBeNull();
   });
 });

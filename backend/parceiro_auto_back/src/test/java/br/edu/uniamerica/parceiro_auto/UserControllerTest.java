@@ -5,7 +5,10 @@ import br.edu.uniamerica.parceiro_auto.entity.User;
 import br.edu.uniamerica.parceiro_auto.security.JwtService;
 import br.edu.uniamerica.parceiro_auto.security.SecurityConfig;
 import br.edu.uniamerica.parceiro_auto.security.SecurityErrorHandler;
+import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
+import br.edu.uniamerica.parceiro_auto.service.RegistrationService;
 import br.edu.uniamerica.parceiro_auto.service.UserService;
+import br.edu.uniamerica.parceiro_auto.exception.InvalidVerificationCodeException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,6 +38,8 @@ class UserControllerTest {
     @MockitoBean private UserService service;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private EmailDomainChecker emailDomainChecker;
+    @MockitoBean private RegistrationService registration;
+    @MockitoBean private EmailVerificationService verification;
 
     @BeforeEach
     void setUp() {
@@ -141,9 +146,11 @@ class UserControllerTest {
     }
 
     @Test
-    void createsUserAndReturnsToken() throws Exception {
+    void createsUserWithoutTokenAndAsksForTheEmailCode() throws Exception {
         // Arrange
-        when(service.createUser("aluno@empresa.com.br", "Senha@123", "Aluno")).thenReturn(user());
+        User created = user();
+        created.setLogin("aluno@empresa.com.br");
+        when(registration.register("aluno@empresa.com.br", "Senha@123", "Aluno")).thenReturn(created);
 
         // Act
         var result = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
@@ -151,10 +158,70 @@ class UserControllerTest {
 
         // Assert
         result.andExpect(status().isCreated())
-                .andExpect(jsonPath("$.dados.token").value("jwt-gerado"))
-                .andExpect(jsonPath("$.dados.user.name").value("Aluno"));
+                .andExpect(jsonPath("$.dados.login").value("aluno@empresa.com.br"))
+                .andExpect(jsonPath("$.dados.codeValidMinutes").value(10))
+                .andExpect(jsonPath("$.dados.token").doesNotExist());
         verify(emailDomainChecker).requireReceivesMail("aluno@empresa.com.br");
-        verify(service).createUser("aluno@empresa.com.br", "Senha@123", "Aluno");
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    void loginWithPendingEmailReturns403WithReasonAndResendsCode() throws Exception {
+        // Arrange
+        User pending = user();
+        pending.setEmailVerified(false);
+        when(service.authenticate("aluno", "senha123")).thenReturn(pending);
+
+        // Act
+        var result = mvc.perform(post("/api/users/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"aluno\",\"password\":\"senha123\"}"));
+
+        // Assert
+        result.andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.dados").value("EMAIL_NAO_CONFIRMADO"));
+        verify(verification).resend("aluno");
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    void confirmsEmailAndReturnsToken() throws Exception {
+        // Arrange
+        when(verification.confirm("aluno", "123456")).thenReturn(user());
+
+        // Act
+        var result = mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"aluno\",\"code\":\"123456\"}"));
+
+        // Assert
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.dados.token").value("jwt-gerado"));
+    }
+
+    @Test
+    void wrongCodeIs400AndMalformedCodeNeverReachesTheService() throws Exception {
+        // Arrange
+        when(verification.confirm("aluno", "000000"))
+                .thenThrow(new InvalidVerificationCodeException("Código inválido ou vencido."));
+
+        // Act + Assert
+        mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"aluno\",\"code\":\"000000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Código inválido ou vencido."));
+        mvc.perform(post("/api/users/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"aluno\",\"code\":\"12ab\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.dados.code").value("O código tem 6 números."));
+        verify(verification, times(1)).confirm(any(), any());
+    }
+
+    @Test
+    void resendAnswersTheSameWhetherOrNotTheAccountExists() throws Exception {
+        mvc.perform(post("/api/users/verify-email/resend").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"ninguem@empresa.com.br\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.mensagem")
+                        .value("Se o e-mail estiver aguardando confirmação, um novo código foi enviado."));
+        verify(verification).resend("ninguem@empresa.com.br");
     }
 
     @ParameterizedTest
@@ -172,7 +239,7 @@ class UserControllerTest {
 
         // Assert
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.dados." + field).exists());
-        verifyNoInteractions(service, emailDomainChecker);
+        verifyNoInteractions(service, registration, emailDomainChecker);
     }
 
     @Test
@@ -188,7 +255,7 @@ class UserControllerTest {
         // Assert
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem").value("O domínio asdasd.com não recebe e-mails. Confira o endereço."));
-        verifyNoInteractions(service);
+        verifyNoInteractions(registration);
     }
 
     @Test
@@ -198,7 +265,7 @@ class UserControllerTest {
 
         // Assert
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.dados.login").exists());
-        verifyNoInteractions(service);
+        verifyNoInteractions(registration);
     }
 
     private static User user() {
@@ -207,6 +274,7 @@ class UserControllerTest {
         user.setLogin("aluno");
         user.setName("Aluno");
         user.setPassword("hash-que-nao-deve-aparecer");
+        user.setEmailVerified(true);
         return user;
     }
 }

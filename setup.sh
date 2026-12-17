@@ -108,11 +108,22 @@ JWT_SECRET="$(grep -s '^JWT_SECRET=' /etc/parceiroauto.env | cut -d= -f2- || tru
 if [[ -z "$JWT_SECRET" ]]; then
   JWT_SECRET="$(openssl rand -base64 48)"
 fi
+# E-mail do codigo de confirmacao (SMTP2GO): vem do ambiente ou fica o valor do deploy anterior.
+# Sem MAIL_USERNAME, MAIL_PASSWORD e MAIL_FROM o cadastro de contas novas nao consegue enviar o codigo.
+for var in MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
+  if [[ -z "${!var:-}" ]]; then
+    printf -v "$var" '%s' "$(grep -s "^$var=" /etc/parceiroauto.env | cut -d= -f2- || true)"
+  fi
+  [[ -n "${!var}" ]] || echo "AVISO: $var nao definida; o envio do codigo de confirmacao vai falhar."
+done
 cat > /etc/parceiroauto.env <<EOF
 DB_URL=jdbc:postgresql://localhost:5432/$DB_NAME
 DB_USER=$DB_USER
 DB_PASSWORD=$DB_PASSWORD
 JWT_SECRET=$JWT_SECRET
+MAIL_USERNAME=$MAIL_USERNAME
+MAIL_PASSWORD=$MAIL_PASSWORD
+MAIL_FROM=$MAIL_FROM
 EOF
 chmod 600 /etc/parceiroauto.env
 

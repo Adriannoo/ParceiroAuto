@@ -107,10 +107,10 @@ export class RegisterComponent {
       email: String(email).trim().toLowerCase(),
       password: password,
     }).subscribe({
-      next: () => {
+      next: (pending) => {
         this.loading.set(false);
-        // Conta nova cai no painel, que mostra a trilha do começo.
-        this.router.navigate(['/dashboard']);
+        // A conta só entra depois do código que chegou no e-mail.
+        this.router.navigate(['/verify-email'], { queryParams: { email: pending.login } });
       },
       error: (err) => {
         this.loading.set(false);

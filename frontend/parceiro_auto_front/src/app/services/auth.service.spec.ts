@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AuthService } from './auth.service';
+import { AuthService, EmailNotConfirmedError } from './auth.service';
 import { environment } from '../../environments/environment';
 
 describe('Autenticacao com JWT', () => {
@@ -33,16 +33,37 @@ describe('Autenticacao com JWT', () => {
     expect(service.isLoggedIn()).toBe(true);
   });
 
-  it('cadastro tambem salva o token; logout apaga sem chamar o servidor', () => {
-    service.register({ email: user.login, name: 'Aluno', password: '123456' }).subscribe();
+  it('cadastro nao salva token: devolve o e-mail que espera o codigo; logout apaga sem chamar o servidor', () => {
+    let pending: unknown;
+    service.register({ email: user.login, name: 'Aluno', password: '123456' }).subscribe(value => pending = value);
     const request = http.expectOne(base);
     expect(request.request.body).toEqual({ login: user.login, name: 'Aluno', password: '123456' });
-    request.flush({ mensagem: 'ok', dados: { token, user } });
+    request.flush({ mensagem: 'ok', dados: { login: user.login, codeValidMinutes: 10 } });
+    expect(pending).toEqual({ login: user.login, codeValidMinutes: 10 });
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+
+    service.confirmEmail(user.login, ' 123456 ').subscribe();
+    const confirm = http.expectOne(base + '/verify-email');
+    expect(confirm.request.body).toEqual({ login: user.login, code: '123456' });
+    confirm.flush({ mensagem: 'ok', dados: { token, user } });
     expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
+
     service.logout();
     http.expectNone(base + '/logout');
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(service.getCurrentUser()).toBeNull();
+  });
+
+  it('login com e-mail pendente vira EmailNotConfirmedError com o e-mail', () => {
+    let failure: unknown;
+    service.login(' aluno@example.com ', 'Senha@123').subscribe({ error: error => failure = error });
+    http.expectOne(base + '/login').flush(
+      { mensagem: 'Confirme seu e-mail para entrar.', dados: 'EMAIL_NAO_CONFIRMADO' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    expect(failure).toBeInstanceOf(EmailNotConfirmedError);
+    expect((failure as EmailNotConfirmedError).email).toBe(user.login);
+    expect(service.isLoggedIn()).toBe(false);
   });
 
   it('rejeita resposta de login sem token', () => {
