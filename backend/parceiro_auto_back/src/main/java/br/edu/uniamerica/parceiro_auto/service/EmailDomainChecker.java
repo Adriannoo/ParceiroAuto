@@ -14,6 +14,7 @@ import javax.naming.directory.DirContext;
 import javax.naming.directory.InitialDirContext;
 import java.util.Hashtable;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 // Confere no DNS se o dominio do e-mail recebe mensagens (registro MX, ou A/AAAA na falta dele).
 // Barra enderecos inventados como "fulano@asdasd.com" sem biblioteca nova: usa o DNS do proprio Java.
@@ -23,6 +24,9 @@ import java.util.Locale;
 public class EmailDomainChecker {
 
     public enum Result { RECEIVES_MAIL, NO_MAIL, UNKNOWN }
+
+    // So nomes de dominio comuns chegam ao DNS (nada de esquemas como "ldap://" ou espacos).
+    private static final Pattern HOSTNAME = Pattern.compile("^(?=.{1,253}$)([a-z0-9-]{1,63}\\.)+[a-z]{2,63}$");
 
     private final boolean enabled;
 
@@ -35,20 +39,16 @@ public class EmailDomainChecker {
             return;
         }
         String domain = email.substring(email.lastIndexOf('@') + 1).trim().toLowerCase(Locale.ROOT);
-        if (lookup(domain) == Result.NO_MAIL) {
+        if (!HOSTNAME.matcher(domain).matches() || lookup(domain) == Result.NO_MAIL) {
             throw new IllegalArgumentException(
                     "O domínio " + domain + " não recebe e-mails. Confira o endereço.");
         }
     }
 
     protected Result lookup(String domain) {
-        Hashtable<String, String> env = new Hashtable<>();
-        env.put(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.dns.DnsContextFactory");
-        env.put("com.sun.jndi.dns.timeout.initial", "2000");
-        env.put("com.sun.jndi.dns.timeout.retries", "1");
         DirContext context = null;
         try {
-            context = new InitialDirContext(env);
+            context = openDns();
             // Um tipo por consulta: pedir MX e A juntos falha em dominios grandes (outlook.com).
             Attribute mx = record(context, domain, "MX");
             if (mx != null) {
@@ -59,11 +59,20 @@ public class EmailDomainChecker {
         } catch (NameNotFoundException e) {
             return Result.NO_MAIL;
         } catch (NamingException e) {
-            log.warn("Nao foi possivel consultar o DNS do dominio {}: {}", domain, e.getMessage());
+            log.warn("Nao foi possivel consultar o DNS: {}", e.getClass().getSimpleName());
             return Result.UNKNOWN;
         } finally {
             closeQuietly(context);
         }
+    }
+
+    // Cliente DNS do proprio Java, com prazo curto para nao segurar o cadastro.
+    protected DirContext openDns() throws NamingException {
+        Hashtable<String, String> env = new Hashtable<>();
+        env.put(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.dns.DnsContextFactory");
+        env.put("com.sun.jndi.dns.timeout.initial", "2000");
+        env.put("com.sun.jndi.dns.timeout.retries", "1");
+        return new InitialDirContext(env);
     }
 
     private static Attribute record(DirContext context, String domain, String type) throws NamingException {

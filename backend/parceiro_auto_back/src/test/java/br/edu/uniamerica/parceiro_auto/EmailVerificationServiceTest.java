@@ -169,8 +169,38 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    void confirmRefusesUnknownConfirmedOrCodelessAccountsAndCountsAMissingCode() {
+        assertThatThrownBy(() -> service.confirm("ninguem@empresa.com.br", "123456"))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        assertThatThrownBy(() -> service.confirm(" ", "123456"))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        assertThatThrownBy(() -> service.confirm("ana@empresa.com.br", "123456"))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+
+        service.start(user);
+        assertThatThrownBy(() -> service.confirm("ana@empresa.com.br", null))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        assertThat(stored.getAttempts()).isEqualTo(1);
+
+        user.setEmailVerified(true);
+        assertThatThrownBy(() -> service.confirm("ana@empresa.com.br", "123456"))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+    }
+
+    @Test
+    void accountWithoutCodeRowGetsAFreshCodeOnResendAndIsReplaceable() {
+        assertThat(service.isReplaceable(user)).isTrue();
+
+        service.resend("ana@empresa.com.br");
+
+        assertThat(sentCode()).matches("\\d{6}");
+        assertThat(stored.getSends()).isEqualTo(1);
+    }
+
+    @Test
     void resendIsSilentForUnknownOrConfirmedAccounts() {
         service.resend("ninguem@empresa.com.br");
+        service.resend(null);
         user.setEmailVerified(true);
         service.resend("ana@empresa.com.br");
 
