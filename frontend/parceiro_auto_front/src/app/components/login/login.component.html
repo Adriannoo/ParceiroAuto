@@ -21,6 +21,7 @@
           id="email"
           type="email"
           placeholder="nome@empresa.com"
+          autocomplete="email"
           [(ngModel)]="email"
           name="email"
           [disabled]="loading()"
@@ -28,11 +29,15 @@
       </div>
 
       <div class="field-group">
-        <label for="password">Senha</label>
+        <div class="label-row">
+          <label for="password">Senha</label>
+          <a class="auth-inline" routerLink="/password-reset" [queryParams]="emailParam()">Esqueci a senha</a>
+        </div>
         <input
           id="password"
           type="password"
           placeholder="Sua senha"
+          autocomplete="current-password"
           [(ngModel)]="password"
           name="password"
           [disabled]="loading()"
@@ -43,6 +48,10 @@
         {{ loading() ? 'Entrando...' : 'Entrar' }}
       </button>
     </form>
+
+    <p class="alt-entry">
+      <a class="auth-inline" routerLink="/login-code" [queryParams]="emailParam()">Entrar com código pelo e-mail</a>
+    </p>
 
     <button type="button" class="auth-link" routerLink="/register" [disabled]="loading()">
       Cadastrar

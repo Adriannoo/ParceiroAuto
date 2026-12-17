@@ -117,7 +117,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.dados.description").value("Pagamento de servico"))
                 .andExpect(jsonPath("$.dados.method").value("PIX"));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(COMPANY_ID));
+        order.verify(accessService).requireEditorAccess(eq(COMPANY_ID));
         order.verify(applicationService).create(argThat(dto ->
                 COMPANY_ID.equals(dto.companyId()) && Long.valueOf(3).equals(dto.bankAccountId())
                         && Long.valueOf(4).equals(dto.transactionCategoryId())
@@ -200,7 +200,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.dados.id").value(TRANSACTION_ID))
                 .andExpect(jsonPath("$.dados.companyId").value(COMPANY_ID));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(transaction.getCompany()));
+        order.verify(accessService).requireEditor(eq(transaction.getCompany()));
         order.verify(applicationService).update(eq(TRANSACTION_ID), argThat(dto ->
                 dto.companyId() == null && "Pagamento de servico".equals(dto.description())));
     }
@@ -217,7 +217,7 @@ class TransactionControllerTest {
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
         var order = inOrder(accessService, applicationService);
-        order.verify(accessService).requireAccess(eq(transaction.getCompany()));
+        order.verify(accessService).requireEditor(eq(transaction.getCompany()));
         order.verify(applicationService).delete(TRANSACTION_ID);
     }
 
@@ -291,7 +291,7 @@ class TransactionControllerTest {
     void rejectsCreationWhenUserCannotAccessCompany() throws Exception {
         // Arrange
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(COMPANY_ID));
+                .when(accessService).requireEditorAccess(eq(COMPANY_ID));
 
         // Act
         var result = mvc.perform(post("/api/transactions")
@@ -308,7 +308,7 @@ class TransactionControllerTest {
         Transaction transaction = transaction();
         when(service.findById(TRANSACTION_ID)).thenReturn(transaction);
         doThrow(new ResourceNotFoundException("Empresa nao encontrada"))
-                .when(accessService).requireAccess(eq(transaction.getCompany()));
+                .when(accessService).requireEditor(eq(transaction.getCompany()));
 
         // Act
         var result = mvc.perform(delete("/api/transactions/{id}", TRANSACTION_ID));

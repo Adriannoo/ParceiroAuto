@@ -40,7 +40,7 @@ public class BankAccountController {
             @PathVariable Long companyId,
             @Valid @RequestBody BankAccountRequestDTO dto
     ) {
-        Company company = findCompanyOrThrow(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
 
         BankAccount bankAccount = bankAccountService.createBankAccount(
                 company,
@@ -108,7 +108,7 @@ public class BankAccountController {
             @PathVariable Long companyId,
             @PathVariable Long id
     ) {
-        Company company = findCompanyOrThrow(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
         BankAccount bankAccount = bankAccountService.findById(id);
 
         BankAccount updated = bankAccountService.defineDefaultAccount(company, bankAccount);
@@ -126,7 +126,7 @@ public class BankAccountController {
             @PathVariable Long id,
             @Valid @RequestBody BankAccountRequestDTO dto
     ) {
-        Company company = findCompanyOrThrow(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
         BankAccount bankAccount = bankAccountService.findById(id);
 
         BankAccount updated = bankAccountService.updateBankAccount(
@@ -152,7 +152,7 @@ public class BankAccountController {
             @PathVariable Long companyId,
             @PathVariable Long id
     ) {
-        Company company = findCompanyOrThrow(companyId);
+        Company company = companyAccessService.requireEditor(companyId);
         BankAccount bankAccount = bankAccountService.findById(id);
 
         bankAccountService.deleteBankAccount(company, bankAccount);

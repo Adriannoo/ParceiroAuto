@@ -71,7 +71,7 @@ public class RecurrenceRuleController {
     ) {
         var rule = recurrenceRuleService.findById(id);
         if (rule == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
-        companyAccessService.requireAccess(rule.getTransaction().getCompany());
+        companyAccessService.requireEditor(rule.getTransaction().getCompany());
         RecurringTransactionResponseDTO updated = recurrenceRuleService.update(id, dto.frequency(), dto.endDate());
         if (updated == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
@@ -86,7 +86,7 @@ public class RecurrenceRuleController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         var rule = recurrenceRuleService.findById(id);
         if (rule == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
-        companyAccessService.requireAccess(rule.getTransaction().getCompany());
+        companyAccessService.requireEditor(rule.getTransaction().getCompany());
         if (!recurrenceRuleService.delete(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recorrencia nao encontrada");
         }

@@ -40,10 +40,14 @@ class UserControllerTest {
     @MockitoBean private EmailDomainChecker emailDomainChecker;
     @MockitoBean private RegistrationService registration;
     @MockitoBean private EmailVerificationService verification;
+    @MockitoBean private br.edu.uniamerica.parceiro_auto.service.AccountService accountService;
+    @MockitoBean private br.edu.uniamerica.parceiro_auto.repository.UserRepository userRepository;
 
     @BeforeEach
     void setUp() {
-        when(jwtService.extractUserId(TOKEN)).thenReturn(Optional.of(1L));
+        when(jwtService.extractSession(TOKEN)).thenReturn(Optional.of(new JwtService.Session(1L, 0)));
+        when(userRepository.findSessionVersionById(1L)).thenReturn(Optional.of(0));
+        when(accountService.recordLogin(any())).thenAnswer(invocation -> user());
         when(jwtService.generateToken(any(User.class))).thenReturn("jwt-gerado");
     }
 
@@ -96,7 +100,7 @@ class UserControllerTest {
     @Test
     void rejectsInvalidTokenWith401() throws Exception {
         // Arrange
-        when(jwtService.extractUserId("token-falso")).thenReturn(Optional.empty());
+        when(jwtService.extractSession("token-falso")).thenReturn(Optional.empty());
 
         // Act
         var result = mvc.perform(get("/api/users/me").header("Authorization", "Bearer token-falso"));
@@ -113,7 +117,7 @@ class UserControllerTest {
 
         // Assert
         result.andExpect(status().isUnauthorized());
-        verify(jwtService, never()).extractUserId(any());
+        verify(jwtService, never()).extractSession(any());
     }
 
     @Test

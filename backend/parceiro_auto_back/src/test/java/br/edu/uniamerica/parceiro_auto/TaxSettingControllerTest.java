@@ -40,6 +40,7 @@ class TaxSettingControllerTest {
     @Test
     void getsSavesAndMarksAsPaidAfterCheckingAccess() throws Exception {
         when(access.requireCompany(7L)).thenReturn(company);
+        when(access.requireEditor(7L)).thenReturn(company);
         when(service.get(company)).thenReturn(saved);
         when(service.save(eq(company), any())).thenReturn(saved);
         when(service.markPaid(company, YearMonth.of(2026, 11)))

@@ -70,7 +70,43 @@ export class AuthService {
 
   /** Pede um código novo. O servidor responde igual exista a conta ou não. */
   resendCode(email: string): Observable<void> {
-    return this.http.post<ApiResponse<null>>(`${this.apiUrl}/verify-email/resend`, { login: normalizeEmail(email) }).pipe(
+    return this.requestCode('/verify-email/resend', email);
+  }
+
+  /** Pede o código para criar uma senha nova. O servidor responde igual exista a conta ou não. */
+  requestPasswordReset(email: string): Observable<void> {
+    return this.requestCode('/password-reset', email);
+  }
+
+  /** Código + senha nova: salva, derruba os outros aparelhos e já entra. */
+  resetPassword(email: string, code: string, newPassword: string): Observable<User> {
+    return this.authenticate('/password-reset/confirm', { login: normalizeEmail(email), code: code.trim(), newPassword });
+  }
+
+  /** Pede o código para entrar sem a senha. */
+  requestLoginCode(email: string): Observable<void> {
+    return this.requestCode('/login-code', email);
+  }
+
+  loginWithCode(email: string, code: string): Observable<User> {
+    return this.authenticate('/login-code/confirm', { login: normalizeEmail(email), code: code.trim() });
+  }
+
+  /** Troca de senha, "sair de todos" e troca de e-mail devolvem um token novo: o antigo deixou de valer. */
+  storeSession(response: ApiResponse<AuthResponse>): User {
+    const { token, user } = readAuthResponse(response);
+    localStorage.setItem(TOKEN_KEY, token);
+    this.user.set(user);
+    return user;
+  }
+
+  /** O nome mudou em "Sua conta": o cabeçalho acompanha sem recarregar. */
+  updateCurrentUser(user: User): void {
+    this.user.set(user);
+  }
+
+  private requestCode(path: string, email: string): Observable<void> {
+    return this.http.post<ApiResponse<null>>(this.apiUrl + path, { login: normalizeEmail(email) }).pipe(
       map(() => undefined),
       catchError(error => throwError(() => new Error(apiErrorMessage(error)))),
     );

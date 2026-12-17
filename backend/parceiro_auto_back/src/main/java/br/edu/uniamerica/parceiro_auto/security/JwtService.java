@@ -19,6 +19,11 @@ public class JwtService {
 
     // HS256 exige chave de no minimo 256 bits (32 bytes).
     private static final int MIN_SECRET_BYTES = 32;
+    // Versao da sessao: quando muda na conta (senha nova, "sair de todos"), os tokens antigos deixam de valer.
+    static final String SESSION_CLAIM = "sv";
+
+    public record Session(Long userId, int version) {
+    }
 
     private final SecretKey key;
     private final long expirationMs;
@@ -42,21 +47,19 @@ public class JwtService {
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
                 .claim("login", user.getLogin())
+                .claim(SESSION_CLAIM, user.getSessionVersion())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
                 .compact();
     }
 
-    // Devolve o id do usuario se o token for valido.
-    // Assinatura errada, token adulterado, expirado ou malformado: Optional vazio (vira 401).
-    public Optional<Long> extractUserId(String token) {
+    // Id e versao da sessao do token valido. Token antigo, sem a versao, conta como versao 0.
+    public Optional<Session> extractSession(String token) {
         try {
-            String subject = Jwts.parser().verifyWith(key).build()
-                    .parseSignedClaims(token)
-                    .getPayload()
-                    .getSubject();
-            return Optional.of(Long.valueOf(subject));
+            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            Integer version = claims.get(SESSION_CLAIM, Integer.class);
+            return Optional.of(new Session(Long.valueOf(claims.getSubject()), version == null ? 0 : version));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

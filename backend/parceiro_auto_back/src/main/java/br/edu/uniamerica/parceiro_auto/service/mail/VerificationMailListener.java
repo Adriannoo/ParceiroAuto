@@ -8,9 +8,8 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Envia o codigo so depois que o cadastro (ou o reenvio) foi gravado, numa thread separada.
- * Assim a tela nao espera o servidor SMTP. Se o envio falhar, a conta continua pendente
- * e a pessoa pede outro codigo pela tela ("Reenviar codigo").
+ * Envia o e-mail so depois que a operacao foi gravada, numa thread separada.
+ * Assim a tela nao espera o servidor SMTP. Se o envio falhar, a pessoa pede outro codigo pela tela.
  */
 @Slf4j
 @Component
@@ -21,12 +20,12 @@ public class VerificationMailListener {
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void send(VerificationCodeIssued event) {
+    public void send(MailRequested mail) {
         try {
-            mailer.sendCode(event.email(), event.code(), event.validMinutes());
+            mailer.send(mail.email(), mail.subject(), mail.text());
         } catch (MailDeliveryException ex) {
             // O SmtpVerificationMailer ja registrou o motivo; aqui so impede que a falha se perca.
-            log.warn("Codigo nao enviado; a pessoa pode pedir outro pela tela");
+            log.warn("E-mail nao enviado; a pessoa pode pedir outro codigo pela tela");
         }
     }
 }

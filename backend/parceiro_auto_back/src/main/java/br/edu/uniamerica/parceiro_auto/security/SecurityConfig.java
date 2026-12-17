@@ -1,5 +1,7 @@
 package br.edu.uniamerica.parceiro_auto.security;
 
+import br.edu.uniamerica.parceiro_auto.repository.UserRepository;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +26,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+                                                   UserRepository userRepository,
                                                    SecurityErrorHandler errorHandler) throws Exception {
         return http
                 // CORS dentro do Spring Security: assim o preflight e as respostas 401/403 tambem
@@ -39,7 +42,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Cadastro, confirmacao do e-mail e login: e aqui que o usuario recebe o token.
                         .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login",
-                                "/api/users/verify-email", "/api/users/verify-email/resend").permitAll()
+                                "/api/users/verify-email", "/api/users/verify-email/resend",
+                                "/api/users/password-reset", "/api/users/password-reset/confirm",
+                                "/api/users/login-code", "/api/users/login-code/confirm").permitAll()
                         // Documentacao da API e a pagina de erro padrao do Spring.
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         // Todo o resto exige token valido.
@@ -48,7 +53,7 @@ public class SecurityConfig {
                         .authenticationEntryPoint(errorHandler)   // 401
                         .accessDeniedHandler(errorHandler))       // 403
                 // Valida o JWT antes do filtro padrao de login do Spring.
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

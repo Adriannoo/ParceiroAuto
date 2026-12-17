@@ -11,6 +11,7 @@ import br.edu.uniamerica.parceiro_auto.controller.dto.user.EmailCodeDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.user.EmailResendDTO;
 import br.edu.uniamerica.parceiro_auto.controller.dto.user.VerificationPendingDTO;
 import br.edu.uniamerica.parceiro_auto.exception.EmailNotVerifiedException;
+import br.edu.uniamerica.parceiro_auto.service.AccountService;
 import br.edu.uniamerica.parceiro_auto.service.EmailDomainChecker;
 import br.edu.uniamerica.parceiro_auto.service.EmailVerificationService;
 import br.edu.uniamerica.parceiro_auto.service.RegistrationService;
@@ -35,14 +36,17 @@ public class UserController {
     private final EmailDomainChecker emailDomainChecker;
     private final RegistrationService registrationService;
     private final EmailVerificationService emailVerificationService;
+    private final AccountService accountService;
 
     public UserController(UserService userService, JwtService jwtService, EmailDomainChecker emailDomainChecker,
-                          RegistrationService registrationService, EmailVerificationService emailVerificationService) {
+                          RegistrationService registrationService, EmailVerificationService emailVerificationService,
+                          AccountService accountService) {
         this.userService = userService;
         this.jwtService = jwtService;
         this.emailDomainChecker = emailDomainChecker;
         this.registrationService = registrationService;
         this.emailVerificationService = emailVerificationService;
+        this.accountService = accountService;
     }
 
     // Endpoint para criar um novo usuario
@@ -100,7 +104,9 @@ public class UserController {
             throw new EmailNotVerifiedException();
         }
 
-        return ResponseEntity.ok(new ApiResponse<>("Login realizado com sucesso!", authResponse(user)));
+        // Registra a hora do login e cancela uma recuperacao pelo dono pendente (a pessoa ainda tem acesso).
+        return ResponseEntity.ok(new ApiResponse<>("Login realizado com sucesso!",
+                authResponse(accountService.recordLogin(user.getId()))));
     }
 
     private AuthResponseDTO authResponse(User user) {

@@ -1,7 +1,10 @@
 package br.edu.uniamerica.parceiro_auto.entity;
 
 import jakarta.persistence.Column;
+import br.edu.uniamerica.parceiro_auto.entity.enums.CodePurpose;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -17,7 +20,8 @@ import lombok.ToString;
 
 import java.time.Instant;
 
-// Codigo pendente de confirmacao do e-mail. So o hash fica no banco.
+// Codigo de 6 digitos pendente (confirmar e-mail, senha nova, entrar, trocar e-mail ou recuperacao).
+// Um por pessoa por vez. So o hash fica no banco.
 @Getter
 @Setter
 @NoArgsConstructor
@@ -57,4 +61,12 @@ public class EmailVerification {
 
     @Column(nullable = false)
     private int sends;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private CodePurpose purpose = CodePurpose.CONFIRM_EMAIL;
+
+    // Endereco novo: troca de e-mail e recuperacao pelo dono da empresa.
+    @Column(name = "target_email", length = 50)
+    private String targetEmail;
 }

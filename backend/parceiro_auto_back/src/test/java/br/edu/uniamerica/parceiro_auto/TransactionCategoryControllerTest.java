@@ -91,7 +91,7 @@ class TransactionCategoryControllerTest {
     void createsCategoryAndReturnsCreatedResponse() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
+        when(accessService.requireEditor(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.createCategory(company, "Servicos", TransactionType.ENTRADA))
                 .thenReturn(category(true));
 
@@ -105,7 +105,7 @@ class TransactionCategoryControllerTest {
                 .andExpect(jsonPath("$.dados.id").value(CATEGORY_ID))
                 .andExpect(jsonPath("$.dados.name").value("Servicos"))
                 .andExpect(jsonPath("$.dados.type").value("ENTRADA"));
-        verify(accessService).requireCompany(eq(COMPANY_ID));
+        verify(accessService).requireEditor(eq(COMPANY_ID));
         verify(categoryService).createCategory(company, "Servicos", TransactionType.ENTRADA);
         verifyNoMoreInteractions(accessService, categoryService);
     }
@@ -147,7 +147,7 @@ class TransactionCategoryControllerTest {
     void deactivatesCategoryAndReturnsNoContent() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
+        when(accessService.requireEditor(eq(COMPANY_ID))).thenReturn(company);
 
         // Act
         var result = mvc.perform(delete(
@@ -156,7 +156,7 @@ class TransactionCategoryControllerTest {
 
         // Assert
         result.andExpect(status().isNoContent()).andExpect(content().string(""));
-        verify(accessService).requireCompany(eq(COMPANY_ID));
+        verify(accessService).requireEditor(eq(COMPANY_ID));
         verify(categoryService).deactivateCategory(company, CATEGORY_ID);
         verifyNoMoreInteractions(accessService, categoryService);
     }
@@ -164,7 +164,7 @@ class TransactionCategoryControllerTest {
     @Test
     void returns404AndDoesNotDeactivateWhenUserCannotAccessCompany() throws Exception {
         // Arrange
-        when(accessService.requireCompany(eq(COMPANY_ID)))
+        when(accessService.requireEditor(eq(COMPANY_ID)))
                 .thenThrow(new ResourceNotFoundException("Empresa nao encontrada"));
 
         // Act
@@ -184,7 +184,7 @@ class TransactionCategoryControllerTest {
         TransactionCategory updated = category(true);
         updated.setName("Nova categoria");
         updated.setType(TransactionType.SAIDA);
-        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
+        when(accessService.requireEditor(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.updateCategory(company, CATEGORY_ID, "Nova categoria", TransactionType.SAIDA)
         ).thenReturn(updated);
 
@@ -206,7 +206,7 @@ class TransactionCategoryControllerTest {
     void returns400WhenCategoryUpdateViolatesBusinessRule() throws Exception {
         // Arrange
         Company company = company();
-        when(accessService.requireCompany(eq(COMPANY_ID))).thenReturn(company);
+        when(accessService.requireEditor(eq(COMPANY_ID))).thenReturn(company);
         when(categoryService.updateCategory(company, CATEGORY_ID, "Servicos", TransactionType.SAIDA))
                 .thenThrow(new IllegalArgumentException("Ja existe uma categoria com esse nome."));
 

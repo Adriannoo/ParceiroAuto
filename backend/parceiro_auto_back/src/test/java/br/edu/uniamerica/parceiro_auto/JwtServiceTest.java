@@ -32,7 +32,7 @@ class JwtServiceTest {
         assertThat(claims.getSubject()).isEqualTo("5");
         assertThat(claims.get("login", String.class)).isEqualTo("aluno");
         assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime()).isEqualTo(ONE_HOUR);
-        assertThat(service.extractUserId(token)).contains(5L);
+        assertThat(service.extractSession(token)).contains(new JwtService.Session(5L, 0));
     }
 
     @Test
@@ -41,7 +41,7 @@ class JwtServiceTest {
         String token = new JwtService("outro-segredo-tambem-com-32-caracteres!!", ONE_HOUR).generateToken(user(5L));
 
         // Act & Assert
-        assertThat(service.extractUserId(token)).isEmpty();
+        assertThat(service.extractSession(token)).isEmpty();
     }
 
     @Test
@@ -52,7 +52,18 @@ class JwtServiceTest {
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
 
         // Act & Assert
-        assertThat(service.extractUserId(token)).isEmpty();
+        assertThat(service.extractSession(token)).isEmpty();
+    }
+
+    @Test
+    void carriesTheSessionVersionAndTreatsOldTokensWithoutItAsVersionZero() {
+        User user = user(5L);
+        user.setSessionVersion(3);
+        assertThat(service.extractSession(service.generateToken(user))).contains(new JwtService.Session(5L, 3));
+
+        String legacy = Jwts.builder().subject("5").expiration(new Date(System.currentTimeMillis() + ONE_HOUR))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
+        assertThat(service.extractSession(legacy)).contains(new JwtService.Session(5L, 0));
     }
 
     @Test
@@ -63,7 +74,7 @@ class JwtServiceTest {
         String tampered = other[0] + "." + other[1] + "." + original[2];
 
         // Act & Assert
-        assertThat(service.extractUserId(tampered)).isEmpty();
+        assertThat(service.extractSession(tampered)).isEmpty();
     }
 
     @Test
@@ -73,14 +84,14 @@ class JwtServiceTest {
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
 
         // Act & Assert
-        assertThat(service.extractUserId(token)).isEmpty();
+        assertThat(service.extractSession(token)).isEmpty();
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"token-falso", "a.b.c"})
     void rejectsMalformedTokens(String token) {
-        assertThat(service.extractUserId(token)).isEmpty();
+        assertThat(service.extractSession(token)).isEmpty();
     }
 
     @ParameterizedTest

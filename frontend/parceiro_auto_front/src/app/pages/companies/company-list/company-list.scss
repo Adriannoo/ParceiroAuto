@@ -1,1 +1,9 @@
 @use '../../../shared/styles/list-page';
+
+/* Papel de quem não é dono, no lugar de Editar/Excluir. */
+.role-note {
+  display: inline-block;
+  min-width: 120px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
