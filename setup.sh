@@ -24,6 +24,27 @@ if [[ -z "${DB_PASSWORD:-}" ]]; then
   read -rsp "Defina a senha do banco: " DB_PASSWORD; echo
 fi
 
+# Le um valor do deploy anterior (o arquivo de ambiente que o proprio script grava), com ou sem aspas.
+env_anterior() { grep -s "^$1=" /etc/parceiroauto.env | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+# E-mail dos codigos (SMTP): vem do ambiente ou fica o valor do deploy anterior. Conferido ja no inicio,
+# para nao descobrir a falta so depois de 10 minutos de build.
+# Sem servidor (MAIL_HOST, MAIL_PORT), usuario, senha e remetente nenhum codigo sai (cadastro, senha nova,
+# entrar com codigo): o deploy para aqui em vez de subir um servidor que finge enviar.
+# Gmail: MAIL_HOST=smtp.gmail.com, MAIL_PORT=587, MAIL_PASSWORD = senha de app, MAIL_FROM = o proprio Gmail.
+for var in MAIL_HOST MAIL_PORT MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
+  if [[ -z "${!var:-}" ]]; then
+    printf -v "$var" '%s' "$(env_anterior "$var")"
+  fi
+  if [[ -z "${!var}" ]]; then
+    echo "ERRO: $var nao definida. Sem ela nenhum codigo sai por e-mail e o backend nao sobe; defina e rode de novo."
+    exit 1
+  fi
+done
+if [[ ! "$MAIL_PORT" =~ ^[0-9]+$ ]]; then
+  echo "ERRO: MAIL_PORT precisa ser um numero (Gmail: 587)."
+  exit 1
+fi
+
 # Garante HOME definido (o Maven Wrapper precisa dele; alguns ambientes, como o
 # user data da EC2, executam scripts sem essa variavel)
 export HOME="${HOME:-/root}"
@@ -104,27 +125,13 @@ NG_CLI_ANALYTICS=false npm run build
 echo "==> 7/9 Publicacao do backend (variaveis de ambiente e servico systemd)"
 cp "$SRC_DIR"/backend/parceiro_auto_back/target/*-SNAPSHOT.jar "$APP_DIR/app.jar"
 # Reaproveita o segredo do JWT entre deploys: gerar outro derrubaria todas as sessoes
-# Le um valor do env do deploy anterior, com ou sem aspas em volta.
-env_anterior() { grep -s "^$1=" /etc/parceiroauto.env | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
 JWT_SECRET="$(env_anterior JWT_SECRET)"
 if [[ -z "$JWT_SECRET" ]]; then
   JWT_SECRET="$(openssl rand -base64 48)"
 fi
-# E-mail do codigo de confirmacao (SMTP): vem do ambiente ou fica o valor do deploy anterior.
-# Sem MAIL_USERNAME, MAIL_PASSWORD e MAIL_FROM nenhum codigo sai (cadastro, senha nova, entrar com codigo):
-# o deploy para aqui em vez de subir um servidor que finge enviar.
-for var in MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
-  if [[ -z "${!var:-}" ]]; then
-    printf -v "$var" '%s' "$(env_anterior "$var")"
-  fi
-  if [[ -z "${!var}" ]]; then
-    echo "ERRO: $var nao definida. Sem ela nenhum codigo sai por e-mail e o backend nao sobe; defina e rode de novo."
-    exit 1
-  fi
-done
 # O systemd le o arquivo com aspas: cada valor vai entre aspas duplas. Aspas, barra invertida
 # e quebra de linha mudariam o valor no caminho, entao sao recusadas aqui com aviso claro.
-for var in DB_USER DB_PASSWORD JWT_SECRET MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
+for var in DB_USER DB_PASSWORD JWT_SECRET MAIL_HOST MAIL_PORT MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
   case "${!var}" in
     *'"'* | *'\'* | *$'\n'*)
       echo "ERRO: $var tem aspas, barra invertida ou quebra de linha; troque o valor e rode de novo."
@@ -140,6 +147,8 @@ DB_URL="jdbc:postgresql://localhost:5432/$DB_NAME"
 DB_USER="$DB_USER"
 DB_PASSWORD="$DB_PASSWORD"
 JWT_SECRET="$JWT_SECRET"
+MAIL_HOST="$MAIL_HOST"
+MAIL_PORT="$MAIL_PORT"
 MAIL_USERNAME="$MAIL_USERNAME"
 MAIL_PASSWORD="$MAIL_PASSWORD"
 MAIL_FROM="$MAIL_FROM"
