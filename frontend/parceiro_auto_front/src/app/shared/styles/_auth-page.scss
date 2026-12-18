@@ -78,8 +78,7 @@ app-login-code {
     }
   }
 
-  .auth-submit,
-  .auth-link {
+  .auth-submit {
     min-height: 44px;
     border: 0;
     border-radius: var(--radius);
@@ -103,22 +102,6 @@ app-login-code {
 
     &:hover:not(:disabled) {
       opacity: 0.88;
-    }
-  }
-
-  /* Ação secundária: texto sublinhado, sempre na linha de baixo */
-  .auth-link {
-    display: block;
-    margin-top: var(--space-5);
-    padding: 0;
-    background: none;
-    color: var(--text);
-    text-decoration: underline;
-    text-decoration-color: var(--text-3);
-    text-underline-offset: 4px;
-
-    &:hover:not(:disabled) {
-      text-decoration-color: var(--accent);
     }
   }
 
