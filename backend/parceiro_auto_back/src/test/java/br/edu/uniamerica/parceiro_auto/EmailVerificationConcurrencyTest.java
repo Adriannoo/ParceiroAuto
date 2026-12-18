@@ -10,10 +10,13 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,16 +30,22 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 // Codigo de confirmacao sob pedidos simultaneos, no Postgres real (lock de linha e noRollbackFor de verdade).
 // Executa somente quando um banco separado de teste for informado: -Dtest.postgres.url=...
 @EnabledIfSystemProperty(named = "test.postgres.url", matches = ".+")
 @SpringBootTest(properties = {"spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=validate",
         "integrations.brasil-api.url=http://127.0.0.1:1"})
+@AutoConfigureMockMvc
 class EmailVerificationConcurrencyTest {
     private static final String SCHEMA = "test_" + UUID.randomUUID().toString().replace("-", "");
     private static final String LOGIN_PREFIX = "concorrencia-";
@@ -44,6 +53,7 @@ class EmailVerificationConcurrencyTest {
     @Autowired RegistrationService registration;
     @Autowired EmailVerificationService verification;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
     @MockitoBean VerificationMailer mailer;
 
     @DynamicPropertySource
@@ -57,6 +67,28 @@ class EmailVerificationConcurrencyTest {
         registry.add("spring.flyway.schemas", () -> SCHEMA);
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
         registry.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+    }
+
+    @Test
+    void twoPasswordResetRequestsAtTheSameTimeWithASlowMailCreateOneCodeAndOneMail() throws Exception {
+        String login = newAccount();
+        verification.confirm(login, codeSentTo(login));
+        // E-mail lento: o envio fica na thread de fundo e nao pode segurar nem duplicar o pedido.
+        doAnswer(invocation -> {
+            Thread.sleep(500);
+            return null;
+        }).when(mailer).send(any(), any(), any());
+
+        List<Object> statuses = runTogether(2, () -> mvc.perform(post("/api/users/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"login\":\"" + login + "\"}"))
+                .andReturn().getResponse().getStatus());
+
+        assertThat(statuses).containsExactly(202, 202);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM email_verification v JOIN app_user u ON u.id = v.fk_id_user
+                WHERE u.login = ? AND v.purpose = 'RESET_PASSWORD'
+                """, Integer.class, login)).isEqualTo(1);
+        verify(mailer, after(2000).times(1)).send(eq(login), contains("senha nova"), any());
     }
 
     @AfterEach

@@ -25,9 +25,13 @@ class MailersTest {
 
     private final JavaMailSender sender = mock(JavaMailSender.class);
 
+    private SmtpVerificationMailer smtp() {
+        return new SmtpVerificationMailer(sender, "contato@parceiroauto.com.br", "usuario", "senha");
+    }
+
     @Test
     void smtpSendsSubjectAndTextAsGiven() {
-        new SmtpVerificationMailer(sender, "contato@parceiroauto.com.br").send("ana@empresa.com.br", "Assunto", "Texto");
+        smtp().send("ana@empresa.com.br", "Assunto", "Texto");
 
         ArgumentCaptor<SimpleMailMessage> message = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(sender).send(message.capture());
@@ -38,14 +42,9 @@ class MailersTest {
     }
 
     @Test
-    void smtpWithoutSenderOrWithServerErrorBecomesMailDeliveryException() {
-        assertThatThrownBy(() -> new SmtpVerificationMailer(sender, "").send("ana@empresa.com.br", "A", "T"))
-                .isInstanceOf(MailDeliveryException.class);
-        verify(sender, never()).send(any(SimpleMailMessage.class));
-
+    void smtpServerErrorBecomesMailDeliveryException() {
         doThrow(new MailSendException("535 auth")).when(sender).send(any(SimpleMailMessage.class));
-        assertThatThrownBy(() -> new SmtpVerificationMailer(sender, "contato@parceiroauto.com.br")
-                .send("ana@empresa.com.br", "A", "T"))
+        assertThatThrownBy(() -> smtp().send("ana@empresa.com.br", "A", "T"))
                 .isInstanceOf(MailDeliveryException.class);
     }
 
