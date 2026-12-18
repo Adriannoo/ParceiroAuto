@@ -86,10 +86,16 @@ Conecte na instância e execute:
 ```bash
 ssh -i sua-chave ubuntu@IP_DA_EC2
 curl -fsSL https://raw.githubusercontent.com/Adriannoo/ParceiroAuto/main/setup.sh -o setup.sh
-sudo bash setup.sh
+read -rp "MAIL_HOST: " MAIL_HOST; read -rp "MAIL_PORT: " MAIL_PORT
+read -rp "MAIL_USERNAME: " MAIL_USERNAME; read -rsp "MAIL_PASSWORD: " MAIL_PASSWORD; echo
+read -rp "MAIL_FROM: " MAIL_FROM
+export MAIL_HOST MAIL_PORT MAIL_USERNAME MAIL_PASSWORD MAIL_FROM
+sudo -E bash setup.sh
 ```
 
-O script pede apenas a senha do banco e faz o resto:
+As variáveis de e-mail são o servidor SMTP que envia os códigos (cadastro, senha nova, entrar com código). Com Gmail: `smtp.gmail.com`, porta `587`, uma **senha de app** do Google (exige verificação em duas etapas) e o próprio endereço do Gmail como remetente. O `read -s` não mostra a senha nem a deixa no histórico; o `sudo -E` repassa as variáveis ao script. Sem alguma delas o script para com erro. Nas execuções seguintes elas não precisam ser digitadas: o script reaproveita as do deploy anterior.
+
+O script pede a senha do banco e faz o resto:
 
 1. cria 2 GB de swap para o build não esgotar a memória;
 2. instala Java 21, PostgreSQL, Nginx, Node.js, npm e Git;
@@ -107,7 +113,7 @@ Ao final, ele mostra o endereço. Acesse digitando `http://IP_DA_EC2` (com `http
 
 ### 3. Atualizar a aplicação
 
-Depois de novos commits na `main`, execute o mesmo script de novo: `sudo bash setup.sh`. Ele baixa o código atualizado da branch `BRANCH` (padrão `main`), roda os testes, refaz os builds e reinicia os serviços, sem recriar o que já existe. A chave JWT é reaproveitada, então quem está logado continua logado.
+Depois de novos commits na `main`, execute o mesmo script de novo: `sudo bash setup.sh` (as variáveis de e-mail vêm do deploy anterior; para trocar alguma, exporte a nova e use `sudo -E`). Ele baixa o código atualizado da branch `BRANCH` (padrão `main`), roda os testes, refaz os builds e reinicia os serviços, sem recriar o que já existe. A chave JWT é reaproveitada, então quem está logado continua logado.
 
 ### 4. Logs e diagnóstico
 
