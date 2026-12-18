@@ -111,12 +111,16 @@ if [[ -z "$JWT_SECRET" ]]; then
   JWT_SECRET="$(openssl rand -base64 48)"
 fi
 # E-mail do codigo de confirmacao (SMTP): vem do ambiente ou fica o valor do deploy anterior.
-# Sem MAIL_USERNAME, MAIL_PASSWORD e MAIL_FROM o cadastro de contas novas nao consegue enviar o codigo.
+# Sem MAIL_USERNAME, MAIL_PASSWORD e MAIL_FROM nenhum codigo sai (cadastro, senha nova, entrar com codigo):
+# o deploy para aqui em vez de subir um servidor que finge enviar.
 for var in MAIL_USERNAME MAIL_PASSWORD MAIL_FROM; do
   if [[ -z "${!var:-}" ]]; then
     printf -v "$var" '%s' "$(env_anterior "$var")"
   fi
-  [[ -n "${!var}" ]] || echo "AVISO: $var nao definida; o envio do codigo de confirmacao vai falhar."
+  if [[ -z "${!var}" ]]; then
+    echo "ERRO: $var nao definida. Sem ela nenhum codigo sai por e-mail e o backend nao sobe; defina e rode de novo."
+    exit 1
+  fi
 done
 # O systemd le o arquivo com aspas: cada valor vai entre aspas duplas. Aspas, barra invertida
 # e quebra de linha mudariam o valor no caminho, entao sao recusadas aqui com aviso claro.
@@ -128,6 +132,7 @@ for var in DB_USER DB_PASSWORD JWT_SECRET MAIL_USERNAME MAIL_PASSWORD MAIL_FROM;
   esac
 done
 # umask 077: o arquivo ja nasce legivel so pelo root, sem janela com permissao aberta.
+# MAIL_MODE fica fixo em smtp: o modo log escreve o codigo no log, e com ele daria para trocar a senha de alguem.
 (
   umask 077
   cat > /etc/parceiroauto.env <<EOF
@@ -138,6 +143,7 @@ JWT_SECRET="$JWT_SECRET"
 MAIL_USERNAME="$MAIL_USERNAME"
 MAIL_PASSWORD="$MAIL_PASSWORD"
 MAIL_FROM="$MAIL_FROM"
+MAIL_MODE="smtp"
 EOF
 )
 chmod 600 /etc/parceiroauto.env

@@ -109,7 +109,10 @@ public class EmailVerificationService {
      * assim ninguem cancela a recuperacao so pedindo "esqueci a senha" com o e-mail antigo.
      */
     public boolean requestCode(User user, CodePurpose purpose, String targetEmail) {
-        // Trava a linha: dois pedidos ao mesmo tempo nao geram dois codigos nem furam o teto.
+        // Trava a pessoa, nao so o codigo: no primeiro pedido ainda nao existe linha de codigo para travar,
+        // e dois cliques ao mesmo tempo tentavam criar duas (um deles voltava 409). Assim o segundo espera o
+        // primeiro terminar e cai no intervalo de 60 s, como qualquer reenvio.
+        userRepository.lockById(user.getId());
         EmailVerification verification = verificationRepository.findForCheck(user).orElse(null);
         if (verification == null) {
             verification = new EmailVerification();
