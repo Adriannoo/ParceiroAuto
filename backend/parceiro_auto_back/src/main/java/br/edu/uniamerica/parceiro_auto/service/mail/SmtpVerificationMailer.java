@@ -8,7 +8,11 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 // Envio real por SMTP (Gmail, SMTP2GO ou outro). Usuario, senha e remetente vem so das variaveis de ambiente.
+// Sem qualquer um deles a aplicacao nem sobe: antes ela subia e todo codigo "enviado" se perdia em silencio.
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "app.mail.mode", havingValue = "smtp", matchIfMissing = true)
@@ -17,21 +21,25 @@ public class SmtpVerificationMailer implements VerificationMailer {
     private final JavaMailSender mailSender;
     private final String from;
 
-    public SmtpVerificationMailer(JavaMailSender mailSender, @Value("${app.mail.from:}") String from) {
+    public SmtpVerificationMailer(JavaMailSender mailSender,
+                                  @Value("${app.mail.from:}") String from,
+                                  @Value("${spring.mail.username:}") String username,
+                                  @Value("${spring.mail.password:}") String password) {
+        List<String> missing = new ArrayList<>();
+        if (from.isBlank()) missing.add("MAIL_FROM");
+        if (username.isBlank()) missing.add("MAIL_USERNAME");
+        if (password.isBlank()) missing.add("MAIL_PASSWORD");
+        if (!missing.isEmpty()) {
+            // So os nomes das variaveis: nenhum valor aparece na mensagem.
+            throw new IllegalStateException("E-mail sem configuracao: defina " + String.join(", ", missing)
+                    + " no ambiente (ou use MAIL_MODE=log, so para desenvolver)");
+        }
         this.mailSender = mailSender;
         this.from = from;
-        if (from.isBlank()) {
-            log.warn("MAIL_FROM nao definido: o cadastro nao conseguira enviar o codigo de confirmacao");
-        }
     }
 
     @Override
     public void send(String email, String subject, String text) {
-        if (from.isBlank()) {
-            // Sem remetente a mensagem nem chega a ser montada ("Could not parse mail").
-            log.error("Falha ao enviar e-mail: MAIL_FROM nao definido");
-            throw new MailDeliveryException();
-        }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);
