@@ -94,10 +94,10 @@
       <button type="submit" class="auth-submit" [disabled]="loading()">
         {{ loading() ? 'Cadastrando...' : 'Cadastrar' }}
       </button>
-
-      <button type="button" class="auth-link" routerLink="/login" [disabled]="loading()">
-        Voltar para o login
-      </button>
     </form>
+
+    <p class="alt-entry">
+      Já tem conta? <a class="auth-inline" routerLink="/login">Entrar</a>
+    </p>
   </section>
 </main>
