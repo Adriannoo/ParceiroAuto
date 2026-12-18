@@ -29,10 +29,7 @@
       </div>
 
       <div class="field-group">
-        <div class="label-row">
-          <label for="password">Senha</label>
-          <a class="auth-inline" routerLink="/password-reset" [queryParams]="emailParam()">Esqueci a senha</a>
-        </div>
+        <label for="password">Senha</label>
         <input
           id="password"
           type="password"
@@ -42,6 +39,7 @@
           name="password"
           [disabled]="loading()"
         />
+        <a class="auth-inline forgot" routerLink="/password-reset" [queryParams]="emailParam()">Esqueci a senha</a>
       </div>
 
       <button type="submit" class="auth-submit" [disabled]="loading()">
@@ -53,9 +51,9 @@
       <a class="auth-inline" routerLink="/login-code" [queryParams]="emailParam()">Entrar com código pelo e-mail</a>
     </p>
 
-    <button type="button" class="auth-link" routerLink="/register" [disabled]="loading()">
-      Cadastrar
-    </button>
+    <p class="alt-entry">
+      Ainda não tem conta? <a class="auth-inline" routerLink="/register">Cadastrar</a>
+    </p>
 
 
   </section>

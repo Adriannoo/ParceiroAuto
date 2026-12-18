@@ -78,8 +78,7 @@ app-login-code {
     }
   }
 
-  .auth-submit,
-  .auth-link {
+  .auth-submit {
     min-height: 44px;
     border: 0;
     border-radius: var(--radius);
@@ -103,22 +102,6 @@ app-login-code {
 
     &:hover:not(:disabled) {
       opacity: 0.88;
-    }
-  }
-
-  /* Ação secundária: texto sublinhado, sempre na linha de baixo */
-  .auth-link {
-    display: block;
-    margin-top: var(--space-5);
-    padding: 0;
-    background: none;
-    color: var(--text);
-    text-decoration: underline;
-    text-decoration-color: var(--text-3);
-    text-underline-offset: 4px;
-
-    &:hover:not(:disabled) {
-      text-decoration-color: var(--accent);
     }
   }
 
@@ -277,18 +260,20 @@ app-login-code {
     min-height: 44px;
   }
 
-  /* "Esqueci a senha" ao lado do rotulo da senha: a ajuda fica onde a duvida aparece. */
-  .label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-4);
+  /* "Esqueci a senha" logo abaixo do campo, à direita: discreto, mas onde a dúvida aparece. */
+  .forgot {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: 0;
+    font-size: var(--text-sm);
+    color: var(--text-2);
+  }
 
-    .auth-inline {
-      margin-left: 0;
-      font-size: var(--text-sm);
-      color: var(--text-2);
-    }
+  /* O alvo de 44px do link já dá o respiro até o botão. */
+  .field-group:has(.forgot) {
+    margin-bottom: var(--space-2);
   }
 
   .alt-entry {
