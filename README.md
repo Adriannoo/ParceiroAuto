@@ -263,9 +263,9 @@ mvnw.cmd spring-boot:run
 | `JWT_SECRET` | (obrigatória) | chave que assina os tokens (HS256) |
 | `JWT_EXPIRATION_MS` | `3600000` (1 hora) | validade do token |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | origens do front em desenvolvimento; no EC2, o Nginx serve front e API no mesmo endereço |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | (obrigatórias em produção) | usuário SMTP do SMTP2GO que envia o código de confirmação do cadastro |
-| `MAIL_FROM` | (obrigatória em produção) | remetente verificado no SMTP2GO, ex.: `nao-responda@seudominio.com.br` |
-| `MAIL_HOST` / `MAIL_PORT` | `mail.smtp2go.com` / `2525` | servidor SMTP |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | (obrigatórias em produção) | o Gmail que envia o código e a senha de app do Google (não a senha normal) |
+| `MAIL_FROM` | (obrigatória em produção) | remetente; no Gmail, o mesmo endereço de `MAIL_USERNAME` |
+| `MAIL_HOST` / `MAIL_PORT` | `smtp.gmail.com` / `587` | servidor SMTP |
 | `MAIL_MODE` | `smtp` | `log` mostra o código no console, só para desenvolver sem SMTP |
 
 Contas novas só entram depois de digitar o código de 6 números enviado por e-mail (vale 10 minutos, 5 tentativas, reenvio a cada 60 segundos). Contas que já existiam antes da migration V7 continuam entrando normalmente.
